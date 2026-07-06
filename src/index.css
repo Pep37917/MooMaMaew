@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+/* Make dark: classes respond to data-theme="dark" on <html> instead of prefers-color-scheme.
+   @custom-variant is valid Tailwind v4 syntax — the VS Code extension may flag it if it
+   hasn't been updated for v4 yet, but the build is unaffected. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
