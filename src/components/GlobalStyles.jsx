@@ -40,6 +40,8 @@ export default function GlobalStyles() {
       @media (max-width: 768px) {
         .mmm-desktop-nav { display: none !important; }
         .mmm-hamburger { display: flex !important; }
+        .mmm-footer-grid { grid-template-columns: 1fr !important; gap: 36px !important; }
+        .mmm-footer-bottom { flex-direction: column !important; align-items: flex-start !important; gap: 14px !important; }
       }
     `}</style>
   );

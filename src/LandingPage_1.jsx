@@ -5,6 +5,7 @@ import Navbar from "./components/Navbar.jsx";
 import HeroSection from "./components/HeroSection.jsx";
 import FeaturesSection from "./components/FeaturesSection.jsx";
 import CTASection from "./components/CTASection.jsx";
+import Footer from "./components/Footer.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 
 // Signed-in users land on the dashboard; everyone else sees the marketing page.
@@ -19,6 +20,7 @@ function AppRouter() {
         <FeaturesSection/>
         <CTASection/>
       </main>
+      <Footer/>
     </>
   );
 }
