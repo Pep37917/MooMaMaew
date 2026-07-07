@@ -7,6 +7,9 @@ import ExtraReviewsCard from "../components/dashboard/ExtraReviewsCard.jsx";
 import ClusterCompletionBand from "../components/dashboard/ClusterCompletionBand.jsx";
 import ReviewsAccuracyCard from "../components/dashboard/ReviewsAccuracyCard.jsx";
 import NoticeBoardCard from "../components/dashboard/NoticeBoardCard.jsx";
+import ProgressStatsBand from "../components/dashboard/ProgressStatsBand.jsx";
+import MilestonesCard from "../components/dashboard/MilestonesCard.jsx";
+import ReviewsTotalCard from "../components/dashboard/ReviewsTotalCard.jsx";
 
 export default function Dashboard() {
   // ── User data (placeholder — replace with API fetch) ──────────────
@@ -88,6 +91,26 @@ export default function Dashboard() {
     { id: "6.5", version: "6.5", date: "Dec 5th",  items: ["Festival mode added", "New lotus streak animation"] },
   ]);
 
+  const [progressStats] = useState({
+    stats: [
+      { id: "understand", icon: "chat",   label: "You can now understand…", pct: 67, caption: "of everyday conversations", from: "#4E9A46", to: "#7BC74D", text: "#3E7A2E" },
+      { id: "read",       icon: "book",   label: "You can now read…",       pct: 50, caption: "of words in a book",       from: "#3E7EC9", to: "#5B9FD6", text: "#2E5FA0" },
+      { id: "lessons",    icon: "rocket", label: "This is just the start…", pct: 30, caption: "of lessons done with MMM", from: "#D97A2E", to: "#F5A353", text: "#B8601E" },
+    ],
+  });
+
+  const [milestones] = useState({
+    completedCount: 69,
+    totalCount: 911,
+    items: [
+      { id: "streak7", icon: "🏅", title: "7 days in",  subtitle: "Log in for 7 days straight", current: 3, target: 7 },
+      { id: "heart1",  icon: "❤️", title: "Big Heart",   subtitle: "Get 20 likes",               current: 1, target: 20 },
+      { id: "heart2",  icon: "❤️", title: "Big Heart",   subtitle: "Get 20 likes",               current: 1, target: 20 },
+    ],
+  });
+
+  const [reviewsTotal] = useState({ count: 69420, periodLabel: "year", percentile: 0.1 });
+
   // ── Navigation handlers (placeholder — wire to router / tabs later) ──
   const startLessons     = () => console.log("→ New Lesson Pipeline");
   const startReview      = () => console.log("→ Standard Review");
@@ -99,6 +122,7 @@ export default function Dashboard() {
   const startExtraReviews    = () => console.log("→ Extra Reviews (lowest-accuracy words queue)");
   const startSunsettedWords  = () => console.log("→ Sunsetted Words (long-untouched words queue)");
   const goToBlog             = () => console.log("→ Blog page");
+  const goToMilestones       = () => console.log("→ Milestones / Achievements page");
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#FBFCF9] dark:bg-[#0A1424] transition-colors duration-300"
@@ -184,6 +208,21 @@ export default function Dashboard() {
             </div>
             <div className="flex flex-col" style={{ animation: "mmm-rise 0.6s ease both", animationDelay: "0.18s" }}>
               <NoticeBoardCard notices={notices} onVisitBlog={goToBlog} />
+            </div>
+          </div>
+
+          {/* ── Section 5 — headline progress stats ── */}
+          <div style={{ animation: "mmm-rise 0.6s ease both", animationDelay: "0.08s" }}>
+            <ProgressStatsBand data={progressStats} />
+          </div>
+
+          {/* ── Section 6 — milestones & lifetime reviews ── */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className="flex flex-col" style={{ animation: "mmm-rise 0.6s ease both", animationDelay: "0.08s" }}>
+              <MilestonesCard data={milestones} onSeeAll={goToMilestones} />
+            </div>
+            <div className="flex flex-col" style={{ animation: "mmm-rise 0.6s ease both", animationDelay: "0.18s" }}>
+              <ReviewsTotalCard data={reviewsTotal} />
             </div>
           </div>
         </div>
