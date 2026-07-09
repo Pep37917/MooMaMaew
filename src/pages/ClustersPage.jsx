@@ -23,51 +23,63 @@ const CLUSTERS = [
   { id: "work",    name: "Work",    icon: "💼", status: "in-progress", pct: 95,
     accent: { from: "#E8607E", to: "#C43E5E", shadow: "rgba(196,62,94,0.45)" },
     pos: { top: "10%", left: "50%" }, size: 20,
-    posLg: { top: "25%", left: "24%" }, sizeLg: 41,
+    posLg: { top: "25%", left: "24%" }, sizeLg: 47,
     words: [
-      { id: "w1", thai: "งาน",       en: "work",     pct: 80 },
-      { id: "w2", thai: "บริษัท",    en: "company",  pct: 70 },
-      { id: "w3", thai: "เงินเดือน", en: "salary",   pct: 55 },
+      { id: "w1", thai: "งาน",         en: "work",      pct: 80 },
+      { id: "w2", thai: "บริษัท",      en: "company",   pct: 70 },
+      { id: "w3", thai: "เงินเดือน",   en: "salary",    pct: 55 },
+      { id: "w4", thai: "ประชุม",      en: "meeting",   pct: 40 },
+      { id: "w5", thai: "เพื่อนร่วมงาน", en: "colleague", pct: 65 },
+      { id: "w6", thai: "ลาออก",       en: "resign",    pct: 30 },
     ] },
   { id: "school",  name: "School",  icon: "🎒", status: "mastered", pct: 100,
     accent: { from: "#8FD46A", to: "#4E9A46", shadow: "rgba(78,154,70,0.4)" },
     pos: { top: "28%", left: "85%" }, size: 26,
-    posLg: { top: "50%", left: "4%" }, sizeLg: 38,
+    posLg: { top: "50%", left: "4%" }, sizeLg: 44,
     words: [
-      { id: "s1", thai: "โรงเรียน", en: "school",   pct: 100 },
-      { id: "s2", thai: "ครู",       en: "teacher",  pct: 100 },
-      { id: "s3", thai: "การบ้าน",   en: "homework", pct: 95 },
+      { id: "s1", thai: "โรงเรียน", en: "school",    pct: 100 },
+      { id: "s2", thai: "ครู",       en: "teacher",   pct: 100 },
+      { id: "s3", thai: "การบ้าน",   en: "homework",  pct: 95 },
+      { id: "s4", thai: "สอบ",       en: "exam",      pct: 100 },
+      { id: "s5", thai: "ห้องเรียน", en: "classroom", pct: 100 },
+      { id: "s6", thai: "เพื่อน",    en: "friend",    pct: 100 },
     ] },
   { id: "general", name: "General", icon: "🧩", status: "in-progress", pct: 74,
     accent: { from: "#B39DDB", to: "#7E57C2", shadow: "rgba(126,87,194,0.4)" },
     pos: { top: "72%", left: "85%" }, size: 26,
-    posLg: { top: "25%", left: "76%" }, sizeLg: 34,
+    posLg: { top: "25%", left: "76%" }, sizeLg: 39,
     words: [
-      { id: "g1", thai: "คำถาม",   en: "question", pct: 60 },
-      { id: "g2", thai: "คำตอบ",   en: "answer",    pct: 50 },
+      { id: "g1", thai: "คำถาม",    en: "question", pct: 60 },
+      { id: "g2", thai: "คำตอบ",    en: "answer",   pct: 50 },
       { id: "g3", thai: "ตัวอย่าง", en: "example",  pct: 40 },
+      { id: "g4", thai: "ความหมาย", en: "meaning",  pct: 65 },
+      { id: "g5", thai: "ประโยค",   en: "sentence", pct: 55 },
+      { id: "g6", thai: "ไวยากรณ์", en: "grammar",  pct: 35 },
     ] },
   { id: "food",    name: "Food",    icon: "🍜", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
     pos: { top: "90%", left: "50%" }, size: 20,
-    posLg: { top: "50%", left: "96%" }, sizeLg: 36, words: [] },
+    posLg: { top: "50%", left: "96%" }, sizeLg: 41, words: [] },
   { id: "travel",  name: "Travel",  icon: "✈️", status: "in-progress", pct: 45,
     accent: { from: "#6FD6D0", to: "#2E9E97", shadow: "rgba(46,158,151,0.4)" },
     pos: { top: "72%", left: "15%" }, size: 26,
-    posLg: { top: "75%", left: "76%" }, sizeLg: 44,
+    posLg: { top: "75%", left: "76%" }, sizeLg: 48,
     words: [
-      { id: "t1", thai: "เดินทาง", en: "travel",  pct: 50 },
-      { id: "t2", thai: "สนามบิน", en: "airport", pct: 40 },
-      { id: "t3", thai: "ตั๋ว",     en: "ticket",   pct: 35 },
+      { id: "t1", thai: "เดินทาง", en: "travel",   pct: 50 },
+      { id: "t2", thai: "สนามบิน", en: "airport",  pct: 40 },
+      { id: "t3", thai: "ตั๋ว",     en: "ticket",    pct: 35 },
+      { id: "t4", thai: "หนังสือเดินทาง", en: "passport", pct: 45 },
+      { id: "t5", thai: "โรงแรม",  en: "hotel",     pct: 55 },
+      { id: "t6", thai: "แผนที่",  en: "map",       pct: 30 },
     ] },
   { id: "family",  name: "Family",  icon: "👨‍👩‍👧", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
     pos: { top: "28%", left: "15%" }, size: 26,
-    posLg: { top: "75%", left: "24%" }, sizeLg: 36, words: [] },
+    posLg: { top: "75%", left: "24%" }, sizeLg: 41, words: [] },
 ];
 
 const SELECTED_SIZE = 46;    // % of the field's height, below `lg`
-const SELECTED_SIZE_LG = 70; // % of the field's height, at `lg`+
+const SELECTED_SIZE_LG = 78; // % of the field's height, at `lg`+
 const STARTING_SLOTS = Object.fromEntries(CLUSTERS.map(c => [c.id, { pos: c.pos, posLg: c.posLg }]));
 
 /**
@@ -168,7 +180,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
           {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08] aspect-square h-[46%] lg:h-[70%]"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08] aspect-square h-[46%] lg:h-[78%]"
           />
 
           {CLUSTERS.map(cluster => (
@@ -191,7 +203,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
         {/* ── word preview for the selected cluster — desktop only, uses the space
              that's otherwise empty around the wide `lg` field. ── */}
         {selected && selected.words?.length > 0 && (
-          <div className="hidden lg:grid grid-cols-3 gap-4 max-w-[820px] mx-auto mt-4" style={{ animation: "mmm-rise 0.4s 0.5s ease both" }}>
+          <div className="hidden lg:grid grid-cols-3 gap-4 max-w-[820px] mx-auto mt-4 mb-6" style={{ animation: "mmm-rise 0.4s 0.5s ease both" }}>
             {selected.words.map(w => (
               <div key={w.id} className="rounded-2xl bg-white dark:bg-[#0F1E35] px-4 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
                 <div className="flex items-baseline justify-between gap-2 mb-1.5">
