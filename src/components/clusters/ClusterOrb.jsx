@@ -20,6 +20,7 @@ export default function ClusterOrb({
 }) {
   const locked = cluster.status === "locked";
   const mastered = cluster.status === "mastered";
+  const complete = cluster.pct === 100;
   const top = isSelected ? "50%" : pos.top;
   const left = isSelected ? "50%" : pos.left;
   const topLg = isSelected ? "50%" : posLg.top;
@@ -81,7 +82,9 @@ export default function ClusterOrb({
             aria-hidden="true"
             className="absolute inset-[4%] rounded-full"
             style={{
-              background: `conic-gradient(rgba(255,255,255,0.95) ${cluster.pct}%, rgba(255,255,255,0.28) 0)`,
+              background: complete
+                ? "conic-gradient(from 0deg, #FFE08A, #F5B14A, #FFE08A)"
+                : `conic-gradient(rgba(255,255,255,0.95) ${cluster.pct}%, rgba(255,255,255,0.28) 0)`,
               mask: "radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px))",
               WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px))",
             }}
@@ -109,7 +112,7 @@ export default function ClusterOrb({
       )}
 
       {/* ── selected state: donut border + icon + name pill + big % ── */}
-      {isSelected && <SelectedContent cluster={cluster} />}
+      {isSelected && <SelectedContent cluster={cluster} complete={complete} />}
     </button>
   );
 }
@@ -117,7 +120,7 @@ export default function ClusterOrb({
 // A fixed 0–100 coordinate system, scaled by the SVG itself to whatever pixel size the
 // orb actually renders at — so the ring always hugs the true edge as a clean border,
 // never "squeezed" relative to the fill, regardless of viewport or mid-transition size.
-function SelectedContent({ cluster }) {
+function SelectedContent({ cluster, complete }) {
   const STROKE = 7;
   const R = 50 - STROKE / 2 - 1;
   const C = 2 * Math.PI * R;
@@ -126,14 +129,24 @@ function SelectedContent({ cluster }) {
   return (
     <div className="relative flex flex-col items-center justify-center gap-[4%] w-full h-full" style={{ animation: "mmm-pop 0.5s 0.35s cubic-bezier(.34,1.4,.64,1) both" }}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
+        {complete && (
+          <defs>
+            <linearGradient id={`ring-gold-${cluster.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FFE08A" />
+              <stop offset="100%" stopColor="#F5B14A" />
+            </linearGradient>
+          </defs>
+        )}
         <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth={STROKE} />
         <circle
           key={cluster.id}
-          cx="50" cy="50" r={R} fill="none" stroke="#fff" strokeWidth={STROKE} strokeLinecap="round"
+          cx="50" cy="50" r={R} fill="none"
+          stroke={complete ? `url(#ring-gold-${cluster.id})` : "#fff"}
+          strokeWidth={STROKE} strokeLinecap="round"
           style={{
             "--ring-len": C, "--ring-off": offset,
             strokeDasharray: C, strokeDashoffset: C,
-            filter: "drop-shadow(0 1px 3px rgba(0,0,0,0.15))",
+            filter: complete ? "drop-shadow(0 1px 4px rgba(245,177,74,0.55))" : "drop-shadow(0 1px 3px rgba(0,0,0,0.15))",
             animation: "ring-draw 1s 0.5s cubic-bezier(.34,1,.64,1) forwards",
           }}
         />

@@ -22,32 +22,32 @@ const STATUS_META = {
 const CLUSTERS = [
   { id: "work",    name: "Work",    icon: "💼", status: "in-progress", pct: 95,
     accent: { from: "#E8607E", to: "#C43E5E", shadow: "rgba(196,62,94,0.45)" },
-    pos: { top: "10%", left: "50%" }, size: 25,
-    posLg: { top: "25%", left: "24%" }, sizeLg: 30 },
+    pos: { top: "10%", left: "50%" }, size: 29,
+    posLg: { top: "25%", left: "24%" }, sizeLg: 34 },
   { id: "school",  name: "School",  icon: "🎒", status: "mastered", pct: 100,
     accent: { from: "#8FD46A", to: "#4E9A46", shadow: "rgba(78,154,70,0.4)" },
-    pos: { top: "30%", left: "88%" }, size: 23,
-    posLg: { top: "50%", left: "4%" }, sizeLg: 28 },
+    pos: { top: "30%", left: "88%" }, size: 27,
+    posLg: { top: "50%", left: "4%" }, sizeLg: 32 },
   { id: "general", name: "General", icon: "🧩", status: "in-progress", pct: 74,
     accent: { from: "#B39DDB", to: "#7E57C2", shadow: "rgba(126,87,194,0.4)" },
-    pos: { top: "70%", left: "88%" }, size: 20,
-    posLg: { top: "25%", left: "76%" }, sizeLg: 24 },
+    pos: { top: "70%", left: "88%" }, size: 23,
+    posLg: { top: "25%", left: "76%" }, sizeLg: 28 },
   { id: "food",    name: "Food",    icon: "🍜", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
-    pos: { top: "90%", left: "50%" }, size: 21,
-    posLg: { top: "50%", left: "96%" }, sizeLg: 26 },
+    pos: { top: "90%", left: "50%" }, size: 24,
+    posLg: { top: "50%", left: "96%" }, sizeLg: 30 },
   { id: "travel",  name: "Travel",  icon: "✈️", status: "in-progress", pct: 45,
     accent: { from: "#6FD6D0", to: "#2E9E97", shadow: "rgba(46,158,151,0.4)" },
-    pos: { top: "70%", left: "12%" }, size: 26,
-    posLg: { top: "75%", left: "76%" }, sizeLg: 32 },
+    pos: { top: "70%", left: "12%" }, size: 30,
+    posLg: { top: "75%", left: "76%" }, sizeLg: 37 },
   { id: "family",  name: "Family",  icon: "👨‍👩‍👧", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
-    pos: { top: "30%", left: "12%" }, size: 21,
-    posLg: { top: "75%", left: "24%" }, sizeLg: 26 },
+    pos: { top: "30%", left: "12%" }, size: 24,
+    posLg: { top: "75%", left: "24%" }, sizeLg: 30 },
 ];
 
-const SELECTED_SIZE = 42;    // % of the field's height, below `lg`
-const SELECTED_SIZE_LG = 51; // % of the field's height, at `lg`+
+const SELECTED_SIZE = 47;    // % of the field's height, below `lg`
+const SELECTED_SIZE_LG = 58; // % of the field's height, at `lg`+
 const STARTING_SLOTS = Object.fromEntries(CLUSTERS.map(c => [c.id, { pos: c.pos, posLg: c.posLg }]));
 
 /**
@@ -148,7 +148,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
           {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08] aspect-square h-[42%] lg:h-[51%]"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08] aspect-square h-[47%] lg:h-[58%]"
           />
 
           {CLUSTERS.map(cluster => (
@@ -168,21 +168,26 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
           ))}
         </div>
 
-        {/* ── continue CTA for the selected, unlocked cluster ── */}
+        {/* ── continue/review CTA for the selected, unlocked cluster ── */}
         <div className="flex justify-center mt-4 h-13">
           {selected && selected.status !== "locked" && (
             <button
               onClick={() => onOpenCluster(selected.id)}
-              className="
+              className={`
                 inline-flex items-center gap-2 rounded-full border-none cursor-pointer
-                bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C]
-                px-7 py-3 text-[15px] font-extrabold
-                shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200
-                hover:-translate-y-0.5
-              "
+                px-7 py-3 text-[15px] font-extrabold text-white
+                transition-transform duration-200 hover:-translate-y-0.5
+                ${selected.pct === 100
+                  ? "bg-gradient-to-r from-[#4E9A46] to-[#8FD46A] shadow-[0_8px_24px_rgba(78,154,70,0.4)]"
+                  : "bg-[#1A202C] dark:bg-white dark:text-[#1A202C] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"}
+              `}
               style={{ ...nunito, animation: "mmm-rise 0.5s 0.7s ease both" }}
             >
-              Continue with {selected.name} <span aria-hidden="true">→</span>
+              {selected.pct === 100 ? (
+                <>Review {selected.name} <span aria-hidden="true">✓</span></>
+              ) : (
+                <>Continue with {selected.name} <span aria-hidden="true">→</span></>
+              )}
             </button>
           )}
         </div>
