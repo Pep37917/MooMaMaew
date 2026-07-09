@@ -3,13 +3,13 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
 /**
  * A single cluster "orb" in the scatter field.
- * pos: { top, left, size } as CSS values (%, px) for the unselected slot.
- * selectedSize: diameter (px) the orb grows to when selected.
+ * pos: { top, left } as CSS percentages for the orb's current resting slot.
+ * size: diameter (px) at rest; selectedSize: diameter (px) when selected.
  */
-export default function ClusterOrb({ cluster, pos, isSelected, isDimmed, selectedSize, onSelect }) {
+export default function ClusterOrb({ cluster, pos, size: restSize, isSelected, isDimmed, selectedSize, onSelect }) {
   const locked = cluster.status === "locked";
   const mastered = cluster.status === "mastered";
-  const size = isSelected ? selectedSize : pos.size;
+  const size = isSelected ? selectedSize : restSize;
 
   return (
     <button
@@ -63,9 +63,9 @@ export default function ClusterOrb({ cluster, pos, isSelected, isDimmed, selecte
         <>
           <span
             aria-hidden="true"
-            className="absolute inset-1.5 rounded-full"
+            className="absolute inset-1 rounded-full"
             style={{
-              background: `conic-gradient(rgba(255,255,255,0.9) ${cluster.pct}%, rgba(255,255,255,0.25) 0)`,
+              background: `conic-gradient(rgba(255,255,255,0.95) ${cluster.pct}%, rgba(255,255,255,0.28) 0)`,
               mask: "radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px))",
               WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px))",
             }}
@@ -101,20 +101,22 @@ export default function ClusterOrb({ cluster, pos, isSelected, isDimmed, selecte
 }
 
 function SelectedContent({ cluster, size }) {
-  const R = (size - 14) / 2;
+  const STROKE = 8;
+  const R = size / 2 - STROKE / 2 - 1;
   const C = 2 * Math.PI * R;
   const offset = C - (cluster.pct / 100) * C;
 
   return (
     <div className="relative flex flex-col items-center justify-center gap-1.5" style={{ animation: "mmm-pop 0.5s 0.35s cubic-bezier(.34,1.4,.64,1) both" }}>
       <svg viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={R} fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="7" />
+        <circle cx={size / 2} cy={size / 2} r={R} fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth={STROKE} />
         <circle
           key={cluster.id}
-          cx={size / 2} cy={size / 2} r={R} fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round"
+          cx={size / 2} cy={size / 2} r={R} fill="none" stroke="#fff" strokeWidth={STROKE} strokeLinecap="round"
           style={{
             "--ring-len": C, "--ring-off": offset,
             strokeDasharray: C, strokeDashoffset: C,
+            filter: "drop-shadow(0 1px 3px rgba(0,0,0,0.15))",
             animation: "ring-draw 1s 0.5s cubic-bezier(.34,1,.64,1) forwards",
           }}
         />

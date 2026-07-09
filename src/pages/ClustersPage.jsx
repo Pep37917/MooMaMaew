@@ -13,39 +13,56 @@ const STATUS_META = {
 
 // ── placeholder data (replace with API fetch) ──
 // e.g. useEffect(() => { fetch("/api/clusters").then(r => r.json()).then(setClusters) }, [])
+// pos/size describe each orb's *resting* slot in the scatter field — the ring is
+// left empty at the center on purpose, so the selected orb has somewhere to land.
 const CLUSTERS = [
   { id: "work",    name: "Work",    icon: "💼", status: "in-progress", pct: 95,
     accent: { from: "#E8607E", to: "#C43E5E", shadow: "rgba(196,62,94,0.45)" },
-    pos: { top: "46%", left: "46%", size: 150 } },
+    pos: { top: "18%", left: "80%" }, size: 132 },
   { id: "school",  name: "School",  icon: "🎒", status: "mastered", pct: 100,
     accent: { from: "#8FD46A", to: "#4E9A46", shadow: "rgba(78,154,70,0.4)" },
-    pos: { top: "16%", left: "24%", size: 128 } },
+    pos: { top: "12%", left: "20%" }, size: 128 },
   { id: "general", name: "General", icon: "🧩", status: "in-progress", pct: 74,
     accent: { from: "#B39DDB", to: "#7E57C2", shadow: "rgba(126,87,194,0.4)" },
-    pos: { top: "10%", left: "60%", size: 110 } },
+    pos: { top: "8%", left: "50%" }, size: 108 },
   { id: "food",    name: "Food",    icon: "🍜", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
-    pos: { top: "22%", left: "84%", size: 118 } },
+    pos: { top: "58%", left: "88%" }, size: 118 },
   { id: "travel",  name: "Travel",  icon: "✈️", status: "in-progress", pct: 45,
     accent: { from: "#6FD6D0", to: "#2E9E97", shadow: "rgba(46,158,151,0.4)" },
-    pos: { top: "76%", left: "68%", size: 140 } },
+    pos: { top: "84%", left: "58%" }, size: 140 },
   { id: "family",  name: "Family",  icon: "👨‍👩‍👧", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
-    pos: { top: "78%", left: "22%", size: 112 } },
+    pos: { top: "62%", left: "14%" }, size: 112 },
 ];
+
+const STARTING_SLOTS = Object.fromEntries(CLUSTERS.map(c => [c.id, c.pos]));
 
 /**
  * Clusters overview — a scatter field of word-cluster orbs.
- * Click an unlocked orb to bring it forward and inspect its progress.
+ * Click an unlocked orb to bring it forward and inspect its progress; the orb
+ * that was previously in the spotlight swaps into the new orb's old slot, so
+ * it's never left stranded behind the newly-selected one.
  * onOpenCluster(id) — placeholder, will route to the cluster's detail page later.
  */
 export default function ClustersPage({ onBack, initialSelectedId = "work", onOpenCluster = (id) => console.log(`→ Open cluster: ${id}`) }) {
   const [selectedId, setSelectedId] = useState(initialSelectedId);
+  const [slots, setSlots] = useState(STARTING_SLOTS);
   const [filter, setFilter] = useState(null);
 
   const selected = CLUSTERS.find(c => c.id === selectedId);
+  const counts = CLUSTERS.reduce((acc, c) => ({ ...acc, [c.status]: (acc[c.status] || 0) + 1 }), {});
 
-  const handleSelect = (id) => setSelectedId(cur => (cur === id ? null : id));
+  const handleSelect = (id) => {
+    if (id === selectedId) {
+      setSelectedId(null);
+      return;
+    }
+    if (selectedId) {
+      setSlots(prev => ({ ...prev, [selectedId]: prev[id], [id]: prev[selectedId] }));
+    }
+    setSelectedId(id);
+  };
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#FBFCF9] dark:bg-[#0A1424] transition-colors duration-300"
@@ -53,7 +70,6 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
 
       {/* ambient background decoration, consistent with the dashboard */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="absolute top-36 inset-x-0 h-44 bg-[#8E9C94]/12 dark:bg-white/3" />
         <div className="absolute bottom-10 right-24 w-56 h-56 rounded-full bg-[#7BC74D]/8 dark:bg-[#7BC74D]/5 blur-2xl" />
         <div className="absolute top-4 left-1/3 w-72 h-72 rounded-full bg-[#5B9FD6]/6 dark:bg-[#5B9FD6]/5 blur-3xl" />
         <div
@@ -65,64 +81,79 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
       <div className="relative z-10 mx-auto max-w-[1400px] px-6 lg:px-12 pt-8 pb-14">
         <DashboardNav />
 
-        <div className="flex items-center gap-3 mb-1">
-          <button
-            onClick={onBack}
-            className="flex items-center gap-1 bg-transparent border-none cursor-pointer text-[15px] font-bold text-[#7A8696] dark:text-[#8AA6C4] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
-            style={quicksand}
-          >
-            <span aria-hidden="true" className="text-[18px] leading-none">‹</span> Back
-          </button>
-        </div>
+        <button
+          onClick={onBack}
+          className="mb-4 flex items-center gap-1 bg-transparent border-none cursor-pointer text-[15px] font-bold text-[#7A8696] dark:text-[#8AA6C4] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
+          style={quicksand}
+        >
+          <span aria-hidden="true" className="text-[18px] leading-none">‹</span> Back
+        </button>
 
-        <h1 className="m-0 mb-1 text-[38px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
-          Clusters
-        </h1>
-        <p className="m-0 mb-5 text-[15px] text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>
-          Tap an orb to bring it forward and see how you're doing.
-        </p>
+        {/* ── title + legend card ── */}
+        <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-r from-[#EAF2E1] to-[#E4EEF2] dark:from-[#152218] dark:to-[#101E2A] px-7 py-6 mb-6 transition-colors duration-300">
+          <h1 className="m-0 mb-1 text-[34px] font-black text-[#1F3315] dark:text-[#EFF7E8]" style={nunito}>
+            Clusters
+          </h1>
+          <p className="m-0 mb-5 text-[15px] text-[#4A6A38] dark:text-[#A8BCA0]" style={quicksand}>
+            Tap an orb to bring it forward and see how you're doing.
+          </p>
 
-        {/* ── legend / status filter ── */}
-        <div className="flex flex-wrap items-center gap-2.5 pb-5 mb-2 border-b border-[#E8ECF0] dark:border-[#1E3050]">
-          {Object.entries(STATUS_META).map(([key, meta]) => {
-            const active = filter === key;
-            return (
-              <button
-                key={key}
-                onClick={() => setFilter(f => (f === key ? null : key))}
-                className={`
-                  flex items-center gap-2 rounded-full border-none cursor-pointer pl-2 pr-4 py-1.5
-                  transition-all duration-200
-                  ${active ? "bg-[#E2E6EC] dark:bg-[#1C2E48] shadow-inner" : "bg-transparent hover:bg-[#F0F3F6] dark:hover:bg-white/5"}
-                `}
-              >
-                <span className="w-6 h-6 rounded-full shrink-0" style={{ background: meta.swatch }} aria-hidden="true" />
-                <span className="text-[14px] font-bold text-[#3A4658] dark:text-[#D6E2F0]" style={quicksand}>
-                  {meta.label}
-                </span>
-              </button>
-            );
-          })}
+          {/* ── legend / status filter, with counts ── */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {Object.entries(STATUS_META).map(([key, meta]) => {
+              const active = filter === key;
+              return (
+                <button
+                  key={key}
+                  onClick={() => setFilter(f => (f === key ? null : key))}
+                  className={`
+                    flex items-center gap-2.5 rounded-full border-none cursor-pointer pl-2 pr-2.5 py-1.5
+                    transition-all duration-200
+                    ${active ? "bg-white dark:bg-[#0F1E35] shadow-[0_2px_10px_rgba(0,0,0,0.08)]" : "bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10"}
+                  `}
+                >
+                  <span className="w-6 h-6 rounded-full shrink-0" style={{ background: meta.swatch }} aria-hidden="true" />
+                  <span className="text-[14px] font-bold text-[#243318] dark:text-[#E4F0D8]" style={quicksand}>
+                    {meta.label}
+                  </span>
+                  <span
+                    className="flex items-center justify-center min-w-5.5 h-5.5 rounded-full bg-[#1F3315]/8 dark:bg-white/10 px-1.5 text-[12px] font-black text-[#1F3315] dark:text-[#EFF7E8]"
+                    style={nunito}
+                  >
+                    {counts[key] || 0}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* ── scatter field ── */}
-        <div className="relative h-[440px] sm:h-[560px] mt-4">
+        <div className="relative rounded-[28px] bg-white/50 dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.06] h-[460px] sm:h-[600px] overflow-hidden">
+          {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08]"
+            style={{ width: 260, height: 260 }}
+          />
+
           {CLUSTERS.map(cluster => (
             <ClusterOrb
               key={cluster.id}
               cluster={cluster}
-              pos={cluster.pos}
+              pos={slots[cluster.id]}
+              size={cluster.size}
               isSelected={selectedId === cluster.id}
               isDimmed={filter ? cluster.status !== filter && selectedId !== cluster.id : false}
-              selectedSize={230}
+              selectedSize={240}
               onSelect={handleSelect}
             />
           ))}
         </div>
 
         {/* ── continue CTA for the selected, unlocked cluster ── */}
-        {selected && selected.status !== "locked" && (
-          <div className="flex justify-center -mt-2 sm:mt-2" style={{ animation: "mmm-rise 0.5s 0.7s ease both" }}>
+        <div className="flex justify-center mt-6 h-13">
+          {selected && selected.status !== "locked" && (
             <button
               onClick={() => onOpenCluster(selected.id)}
               className="
@@ -132,12 +163,12 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
                 shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200
                 hover:-translate-y-0.5
               "
-              style={nunito}
+              style={{ ...nunito, animation: "mmm-rise 0.5s 0.7s ease both" }}
             >
               Continue with {selected.name} <span aria-hidden="true">→</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
