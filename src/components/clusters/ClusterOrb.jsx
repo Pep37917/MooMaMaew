@@ -38,6 +38,7 @@ export default function ClusterOrb({
         top-[var(--rt)] left-[var(--rl)] h-[var(--sz)] lg:top-[var(--rt-lg)] lg:left-[var(--rl-lg)] lg:h-[var(--sz-lg)]
         transition-[top,left,height,opacity,box-shadow] duration-[550ms]
         [container-type:inline-size]
+        ${isSelected ? "z-30" : "z-10 hover:z-40 focus-visible:z-40"}
         ${locked ? "cursor-not-allowed" : "cursor-pointer"}
       `}
       style={{
@@ -45,7 +46,6 @@ export default function ClusterOrb({
         "--rt-lg": topLg, "--rl-lg": leftLg, "--sz-lg": `${sizeLg}%`,
         transform: "translate(-50%,-50%)",
         transitionTimingFunction: "cubic-bezier(.34,1.4,.64,1)",
-        zIndex: isSelected ? 30 : 10,
         opacity: isDimmed ? 0.38 : 1,
         background: locked
           ? "linear-gradient(160deg,#C3CBD6,#AAB4C0)"
