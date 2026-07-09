@@ -20,22 +20,22 @@ const STATUS_META = {
 const CLUSTERS = [
   { id: "work",    name: "Work",    icon: "💼", status: "in-progress", pct: 95,
     accent: { from: "#E8607E", to: "#C43E5E", shadow: "rgba(196,62,94,0.45)" },
-    pos: { top: "14%", left: "50%" }, size: 25 },
+    pos: { top: "10%", left: "50%" }, size: 25 },
   { id: "school",  name: "School",  icon: "🎒", status: "mastered", pct: 100,
     accent: { from: "#8FD46A", to: "#4E9A46", shadow: "rgba(78,154,70,0.4)" },
-    pos: { top: "32%", left: "83%" }, size: 23 },
+    pos: { top: "30%", left: "88%" }, size: 23 },
   { id: "general", name: "General", icon: "🧩", status: "in-progress", pct: 74,
     accent: { from: "#B39DDB", to: "#7E57C2", shadow: "rgba(126,87,194,0.4)" },
-    pos: { top: "68%", left: "83%" }, size: 20 },
+    pos: { top: "70%", left: "88%" }, size: 20 },
   { id: "food",    name: "Food",    icon: "🍜", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
-    pos: { top: "86%", left: "50%" }, size: 21 },
+    pos: { top: "90%", left: "50%" }, size: 21 },
   { id: "travel",  name: "Travel",  icon: "✈️", status: "in-progress", pct: 45,
     accent: { from: "#6FD6D0", to: "#2E9E97", shadow: "rgba(46,158,151,0.4)" },
-    pos: { top: "68%", left: "17%" }, size: 26 },
+    pos: { top: "70%", left: "12%" }, size: 26 },
   { id: "family",  name: "Family",  icon: "👨‍👩‍👧", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
-    pos: { top: "32%", left: "17%" }, size: 21 },
+    pos: { top: "30%", left: "12%" }, size: 21 },
 ];
 
 const SELECTED_SIZE = 42; // % of the field container's width
@@ -134,7 +134,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
         {/* ── scatter field: a square that scales fluidly with viewport width, so the
              hexagon layout below never overlaps (narrow screens) or runs out past its
              bounds (wide screens) — every orb size/position is a % of this box. ── */}
-        <div className="relative mx-auto w-full max-w-[640px] aspect-square rounded-[28px] bg-white/50 dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.06]">
+        <div className="relative mx-auto w-full max-w-[640px] lg:max-w-[860px] xl:max-w-[1040px] aspect-square">
           {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
           <span
             aria-hidden="true"
