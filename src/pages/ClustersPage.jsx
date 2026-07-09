@@ -13,33 +13,42 @@ const STATUS_META = {
 
 // ── placeholder data (replace with API fetch) ──
 // e.g. useEffect(() => { fetch("/api/clusters").then(r => r.json()).then(setClusters) }, [])
-// pos/size are all in % of the (square) field container, so the whole layout scales
-// fluidly with viewport width instead of breaking at fixed-pixel breakpoints. The six
-// slots sit on a regular hexagon around an empty center — reserved for the selected
-// orb — with enough clearance that even the largest rest size can't collide with it.
+// pos/size are all in % of the field container. Below `lg` the field is a square and the
+// six slots sit on a tight hexagon (so nothing overlaps on narrow screens); at `lg`+ the
+// field widens into a low band and posLg/sizeLg spread the same six slots out toward its
+// edges, so orbs aren't left bunched up in the middle of a wide screen. Size is always a
+// % of the field's *height* (with aspect-ratio locking width = height), so orbs stay
+// perfectly circular even though the field itself isn't square at `lg`.
 const CLUSTERS = [
   { id: "work",    name: "Work",    icon: "💼", status: "in-progress", pct: 95,
     accent: { from: "#E8607E", to: "#C43E5E", shadow: "rgba(196,62,94,0.45)" },
-    pos: { top: "10%", left: "50%" }, size: 25 },
+    pos: { top: "10%", left: "50%" }, size: 25,
+    posLg: { top: "25%", left: "24%" }, sizeLg: 30 },
   { id: "school",  name: "School",  icon: "🎒", status: "mastered", pct: 100,
     accent: { from: "#8FD46A", to: "#4E9A46", shadow: "rgba(78,154,70,0.4)" },
-    pos: { top: "30%", left: "88%" }, size: 23 },
+    pos: { top: "30%", left: "88%" }, size: 23,
+    posLg: { top: "50%", left: "4%" }, sizeLg: 28 },
   { id: "general", name: "General", icon: "🧩", status: "in-progress", pct: 74,
     accent: { from: "#B39DDB", to: "#7E57C2", shadow: "rgba(126,87,194,0.4)" },
-    pos: { top: "70%", left: "88%" }, size: 20 },
+    pos: { top: "70%", left: "88%" }, size: 20,
+    posLg: { top: "25%", left: "76%" }, sizeLg: 24 },
   { id: "food",    name: "Food",    icon: "🍜", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
-    pos: { top: "90%", left: "50%" }, size: 21 },
+    pos: { top: "90%", left: "50%" }, size: 21,
+    posLg: { top: "50%", left: "96%" }, sizeLg: 26 },
   { id: "travel",  name: "Travel",  icon: "✈️", status: "in-progress", pct: 45,
     accent: { from: "#6FD6D0", to: "#2E9E97", shadow: "rgba(46,158,151,0.4)" },
-    pos: { top: "70%", left: "12%" }, size: 26 },
+    pos: { top: "70%", left: "12%" }, size: 26,
+    posLg: { top: "75%", left: "76%" }, sizeLg: 32 },
   { id: "family",  name: "Family",  icon: "👨‍👩‍👧", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
-    pos: { top: "30%", left: "12%" }, size: 21 },
+    pos: { top: "30%", left: "12%" }, size: 21,
+    posLg: { top: "75%", left: "24%" }, sizeLg: 26 },
 ];
 
-const SELECTED_SIZE = 42; // % of the field container's width
-const STARTING_SLOTS = Object.fromEntries(CLUSTERS.map(c => [c.id, c.pos]));
+const SELECTED_SIZE = 42;    // % of the field's height, below `lg`
+const SELECTED_SIZE_LG = 51; // % of the field's height, at `lg`+
+const STARTING_SLOTS = Object.fromEntries(CLUSTERS.map(c => [c.id, { pos: c.pos, posLg: c.posLg }]));
 
 /**
  * Clusters overview — a scatter field of word-cluster orbs.
@@ -131,28 +140,29 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
           </div>
         </div>
 
-        {/* ── scatter field: a square that scales fluidly with viewport width, so the
-             hexagon layout below never overlaps (narrow screens) or runs out past its
-             bounds (wide screens) — every orb size/position is a % of this box. Capped
-             by viewport height too, so the whole page still fits without scrolling on
-             short/wide "fullscreen" windows. ── */}
-        <div className="relative mx-auto aspect-square" style={{ width: "min(100%, 600px, 42vh)" }}>
+        {/* ── scatter field: a square below `lg` (compact hexagon, no overlap on narrow
+             screens) that widens into a low band at `lg`+ so the same six orbs spread
+             out toward its edges instead of staying bunched in the middle. Height-capped
+             so the whole page still fits without scrolling on short "fullscreen" windows. ── */}
+        <div className="relative mx-auto aspect-square lg:aspect-[2.6/1] w-[min(100%,600px)] lg:w-[min(100%,820px)]">
           {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08]"
-            style={{ width: `${SELECTED_SIZE}%`, height: `${SELECTED_SIZE}%` }}
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08] aspect-square h-[42%] lg:h-[51%]"
           />
 
           {CLUSTERS.map(cluster => (
             <ClusterOrb
               key={cluster.id}
               cluster={cluster}
-              pos={slots[cluster.id]}
+              pos={slots[cluster.id].pos}
+              posLg={slots[cluster.id].posLg}
               size={cluster.size}
+              sizeLg={cluster.sizeLg}
               isSelected={selectedId === cluster.id}
               isDimmed={filter ? cluster.status !== filter && selectedId !== cluster.id : false}
               selectedSize={SELECTED_SIZE}
+              selectedSizeLg={SELECTED_SIZE_LG}
               onSelect={handleSelect}
             />
           ))}

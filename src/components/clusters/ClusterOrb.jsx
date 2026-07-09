@@ -3,16 +3,29 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
 /**
  * A single cluster "orb" in the scatter field.
- * pos: { top, left } — % of the (square) field container, for the orb's resting slot.
- * size / selectedSize: diameter as % of the field container's width.
- * Each orb establishes its own CSS container (`container-type: inline-size`) so its
- * internal icon/label/% text can be sized in `cqw` — proportional to its own rendered
- * width, whether it's a small mobile orb or a large centered one.
+ * pos/posLg: { top, left } — % of the field container, below/at the `lg` breakpoint.
+ * size/sizeLg, selectedSize/selectedSizeLg: diameter as % of the field container's
+ * *height* — width is left to `aspect-ratio: 1/1`, so orbs stay perfectly circular
+ * even though the field itself isn't square at `lg` (it's a wide band there).
+ * Position/size are passed to the DOM as CSS custom properties and read by static
+ * Tailwind utility classes (e.g. `top-[var(--rt)] lg:top-[var(--rt-lg)]`) — Tailwind
+ * only needs to see the literal class names at build time, the values can be dynamic.
+ * Each orb also establishes its own CSS container (`container-type: inline-size`) so
+ * its internal icon/label/% text can be sized in `cqw`, proportional to its own
+ * rendered width at any size.
  */
-export default function ClusterOrb({ cluster, pos, size: restSize, isSelected, isDimmed, selectedSize, onSelect }) {
+export default function ClusterOrb({
+  cluster, pos, posLg, size: restSize, sizeLg: restSizeLg,
+  isSelected, isDimmed, selectedSize, selectedSizeLg, onSelect,
+}) {
   const locked = cluster.status === "locked";
   const mastered = cluster.status === "mastered";
+  const top = isSelected ? "50%" : pos.top;
+  const left = isSelected ? "50%" : pos.left;
+  const topLg = isSelected ? "50%" : posLg.top;
+  const leftLg = isSelected ? "50%" : posLg.left;
   const size = isSelected ? selectedSize : restSize;
+  const sizeLg = isSelected ? selectedSizeLg : restSizeLg;
 
   return (
     <button
@@ -20,16 +33,15 @@ export default function ClusterOrb({ cluster, pos, size: restSize, isSelected, i
       disabled={locked && !isSelected}
       aria-label={locked ? `${cluster.name} — locked` : `${cluster.name} — ${cluster.pct}% complete`}
       className={`
-        group absolute flex items-center justify-center rounded-full border-none p-0
-        transition-[top,left,width,height,opacity,box-shadow] duration-[550ms]
+        group absolute flex items-center justify-center aspect-square rounded-full border-none p-0
+        top-[var(--rt)] left-[var(--rl)] h-[var(--sz)] lg:top-[var(--rt-lg)] lg:left-[var(--rl-lg)] lg:h-[var(--sz-lg)]
+        transition-[top,left,height,opacity,box-shadow] duration-[550ms]
         [container-type:inline-size]
         ${locked ? "cursor-not-allowed" : "cursor-pointer"}
       `}
       style={{
-        top: isSelected ? "50%" : pos.top,
-        left: isSelected ? "50%" : pos.left,
-        width: `${size}%`,
-        height: `${size}%`,
+        "--rt": top, "--rl": left, "--sz": `${size}%`,
+        "--rt-lg": topLg, "--rl-lg": leftLg, "--sz-lg": `${sizeLg}%`,
         transform: "translate(-50%,-50%)",
         transitionTimingFunction: "cubic-bezier(.34,1.4,.64,1)",
         zIndex: isSelected ? 30 : 10,
