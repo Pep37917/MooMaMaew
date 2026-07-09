@@ -7,6 +7,7 @@ import ExtraReviewsCard from "../components/dashboard/ExtraReviewsCard.jsx";
 import ClusterCompletionBand from "../components/dashboard/ClusterCompletionBand.jsx";
 import ReviewsAccuracyCard from "../components/dashboard/ReviewsAccuracyCard.jsx";
 import NoticeBoardCard from "../components/dashboard/NoticeBoardCard.jsx";
+import Footer from "../components/Footer.jsx";
 import ProgressStatsBand from "../components/dashboard/ProgressStatsBand.jsx";
 import MilestonesCard from "../components/dashboard/MilestonesCard.jsx";
 import ReviewsTotalCard from "../components/dashboard/ReviewsTotalCard.jsx";
@@ -227,6 +228,8 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      <Footer />
     </div>
   );
 }
