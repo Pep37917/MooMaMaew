@@ -23,27 +23,47 @@ const CLUSTERS = [
   { id: "work",    name: "Work",    icon: "💼", status: "in-progress", pct: 95,
     accent: { from: "#E8607E", to: "#C43E5E", shadow: "rgba(196,62,94,0.45)" },
     pos: { top: "10%", left: "50%" }, size: 20,
-    posLg: { top: "25%", left: "24%" }, sizeLg: 41 },
+    posLg: { top: "25%", left: "24%" }, sizeLg: 41,
+    words: [
+      { id: "w1", thai: "งาน",       en: "work",     pct: 80 },
+      { id: "w2", thai: "บริษัท",    en: "company",  pct: 70 },
+      { id: "w3", thai: "เงินเดือน", en: "salary",   pct: 55 },
+    ] },
   { id: "school",  name: "School",  icon: "🎒", status: "mastered", pct: 100,
     accent: { from: "#8FD46A", to: "#4E9A46", shadow: "rgba(78,154,70,0.4)" },
     pos: { top: "28%", left: "85%" }, size: 26,
-    posLg: { top: "50%", left: "4%" }, sizeLg: 38 },
+    posLg: { top: "50%", left: "4%" }, sizeLg: 38,
+    words: [
+      { id: "s1", thai: "โรงเรียน", en: "school",   pct: 100 },
+      { id: "s2", thai: "ครู",       en: "teacher",  pct: 100 },
+      { id: "s3", thai: "การบ้าน",   en: "homework", pct: 95 },
+    ] },
   { id: "general", name: "General", icon: "🧩", status: "in-progress", pct: 74,
     accent: { from: "#B39DDB", to: "#7E57C2", shadow: "rgba(126,87,194,0.4)" },
     pos: { top: "72%", left: "85%" }, size: 26,
-    posLg: { top: "25%", left: "76%" }, sizeLg: 34 },
+    posLg: { top: "25%", left: "76%" }, sizeLg: 34,
+    words: [
+      { id: "g1", thai: "คำถาม",   en: "question", pct: 60 },
+      { id: "g2", thai: "คำตอบ",   en: "answer",    pct: 50 },
+      { id: "g3", thai: "ตัวอย่าง", en: "example",  pct: 40 },
+    ] },
   { id: "food",    name: "Food",    icon: "🍜", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
     pos: { top: "90%", left: "50%" }, size: 20,
-    posLg: { top: "50%", left: "96%" }, sizeLg: 36 },
+    posLg: { top: "50%", left: "96%" }, sizeLg: 36, words: [] },
   { id: "travel",  name: "Travel",  icon: "✈️", status: "in-progress", pct: 45,
     accent: { from: "#6FD6D0", to: "#2E9E97", shadow: "rgba(46,158,151,0.4)" },
     pos: { top: "72%", left: "15%" }, size: 26,
-    posLg: { top: "75%", left: "76%" }, sizeLg: 44 },
+    posLg: { top: "75%", left: "76%" }, sizeLg: 44,
+    words: [
+      { id: "t1", thai: "เดินทาง", en: "travel",  pct: 50 },
+      { id: "t2", thai: "สนามบิน", en: "airport", pct: 40 },
+      { id: "t3", thai: "ตั๋ว",     en: "ticket",   pct: 35 },
+    ] },
   { id: "family",  name: "Family",  icon: "👨‍👩‍👧", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
     pos: { top: "28%", left: "15%" }, size: 26,
-    posLg: { top: "75%", left: "24%" }, sizeLg: 36 },
+    posLg: { top: "75%", left: "24%" }, sizeLg: 36, words: [] },
 ];
 
 const SELECTED_SIZE = 46;    // % of the field's height, below `lg`
@@ -90,7 +110,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
         />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-[1400px] px-6 lg:px-12 pt-5 pb-6">
+      <div className="relative z-10 mx-auto max-w-[1400px] px-6 lg:px-12 pt-4 pb-5">
         <DashboardNav />
 
         <button
@@ -102,11 +122,11 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
         </button>
 
         {/* ── title + legend card ── */}
-        <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-r from-[#EAF2E1] to-[#E4EEF2] dark:from-[#152218] dark:to-[#101E2A] px-7 py-5 mb-9 transition-colors duration-300">
+        <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-r from-[#EAF2E1] to-[#E4EEF2] dark:from-[#152218] dark:to-[#101E2A] px-7 py-4 mb-7 transition-colors duration-300">
           <h1 className="m-0 mb-1 text-[34px] font-black text-[#1F3315] dark:text-[#EFF7E8]" style={nunito}>
             Clusters
           </h1>
-          <p className="m-0 mb-4 text-[15px] text-[#4A6A38] dark:text-[#A8BCA0]" style={quicksand}>
+          <p className="m-0 mb-3 text-[15px] text-[#4A6A38] dark:text-[#A8BCA0]" style={quicksand}>
             Tap an orb to bring it forward and see how you're doing.
           </p>
 
@@ -144,7 +164,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
              screens) that widens into a low band at `lg`+ so the same six orbs spread
              out toward its edges instead of staying bunched in the middle. Height-capped
              so the whole page still fits without scrolling on short "fullscreen" windows. ── */}
-        <div className="relative mx-auto aspect-square lg:aspect-[2.6/1] w-[min(100%,600px)] lg:w-[min(100%,820px)]">
+        <div className="relative mx-auto aspect-square lg:aspect-[2.9/1] w-[min(100%,600px)] lg:w-[min(100%,820px)]">
           {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
           <span
             aria-hidden="true"
@@ -168,8 +188,29 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
           ))}
         </div>
 
+        {/* ── word preview for the selected cluster — desktop only, uses the space
+             that's otherwise empty around the wide `lg` field. ── */}
+        {selected && selected.words?.length > 0 && (
+          <div className="hidden lg:grid grid-cols-3 gap-4 max-w-[820px] mx-auto mt-4" style={{ animation: "mmm-rise 0.4s 0.5s ease both" }}>
+            {selected.words.map(w => (
+              <div key={w.id} className="rounded-2xl bg-white dark:bg-[#0F1E35] px-4 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
+                <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                  <span className="text-[16px] font-bold text-[#2D3748] dark:text-[#E8F0F8] truncate" style={quicksand}>{w.thai}</span>
+                  <span className="text-[12px] text-[#8A94A0] dark:text-[#7A8CA0] shrink-0" style={quicksand}>{w.en}</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-[#EDEFF2] dark:bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-[width] duration-700"
+                    style={{ width: `${w.pct}%`, backgroundImage: `linear-gradient(to right,${selected.accent.from},${selected.accent.to})` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* ── continue/review CTA for the selected, unlocked cluster ── */}
-        <div className="flex justify-center mt-4 h-13">
+        <div className="flex justify-center mt-2 h-13">
           {selected && selected.status !== "locked" && (
             <button
               onClick={() => onOpenCluster(selected.id)}
