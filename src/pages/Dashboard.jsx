@@ -11,8 +11,13 @@ import Footer from "../components/Footer.jsx";
 import ProgressStatsBand from "../components/dashboard/ProgressStatsBand.jsx";
 import MilestonesCard from "../components/dashboard/MilestonesCard.jsx";
 import ReviewsTotalCard from "../components/dashboard/ReviewsTotalCard.jsx";
+import ClustersPage from "./ClustersPage.jsx";
 
 export default function Dashboard() {
+  // ── Sub-navigation (placeholder — swap for a router later) ─────────
+  const [view, setView] = useState("home");
+  const [clusterToOpen, setClusterToOpen] = useState("work");
+
   // ── User data (placeholder — replace with API fetch) ──────────────
   // e.g. useEffect(() => { fetch("/api/dashboard").then(r => r.json()).then(setData) }, [])
   const [lessons] = useState({
@@ -116,14 +121,18 @@ export default function Dashboard() {
   const startLessons     = () => console.log("→ New Lesson Pipeline");
   const startReview      = () => console.log("→ Standard Review");
   const startAltReview   = () => console.log("→ Alternative Review (Image Sandbox)");
-  const goToClustersTab  = () => console.log("→ Word Clusters tab");
-  const goToCluster      = (id) => console.log(`→ Word Clusters tab, cluster: ${id}`);
+  const goToClustersTab  = () => setView("clusters");
+  const goToCluster      = (id) => { setClusterToOpen(id); setView("clusters"); };
   const goToIndexTab     = () => console.log("→ Index tab");
   const goToWord         = (id) => console.log(`→ Index tab, word: ${id}`);
   const startExtraReviews    = () => console.log("→ Extra Reviews (lowest-accuracy words queue)");
   const startSunsettedWords  = () => console.log("→ Sunsetted Words (long-untouched words queue)");
   const goToBlog             = () => console.log("→ Blog page");
   const goToMilestones       = () => console.log("→ Milestones / Achievements page");
+
+  if (view === "clusters") {
+    return <ClustersPage onBack={() => setView("home")} initialSelectedId={clusterToOpen} />;
+  }
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#FBFCF9] dark:bg-[#0A1424] transition-colors duration-300"
