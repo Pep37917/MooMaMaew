@@ -22,32 +22,32 @@ const STATUS_META = {
 const CLUSTERS = [
   { id: "work",    name: "Work",    icon: "💼", status: "in-progress", pct: 95,
     accent: { from: "#E8607E", to: "#C43E5E", shadow: "rgba(196,62,94,0.45)" },
-    pos: { top: "10%", left: "50%" }, size: 29,
-    posLg: { top: "25%", left: "24%" }, sizeLg: 34 },
+    pos: { top: "6%", left: "50%" }, size: 30,
+    posLg: { top: "25%", left: "24%" }, sizeLg: 41 },
   { id: "school",  name: "School",  icon: "🎒", status: "mastered", pct: 100,
     accent: { from: "#8FD46A", to: "#4E9A46", shadow: "rgba(78,154,70,0.4)" },
-    pos: { top: "30%", left: "88%" }, size: 27,
-    posLg: { top: "50%", left: "4%" }, sizeLg: 32 },
+    pos: { top: "26%", left: "90%" }, size: 30,
+    posLg: { top: "50%", left: "4%" }, sizeLg: 38 },
   { id: "general", name: "General", icon: "🧩", status: "in-progress", pct: 74,
     accent: { from: "#B39DDB", to: "#7E57C2", shadow: "rgba(126,87,194,0.4)" },
-    pos: { top: "70%", left: "88%" }, size: 23,
-    posLg: { top: "25%", left: "76%" }, sizeLg: 28 },
+    pos: { top: "74%", left: "90%" }, size: 27,
+    posLg: { top: "25%", left: "76%" }, sizeLg: 34 },
   { id: "food",    name: "Food",    icon: "🍜", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
-    pos: { top: "90%", left: "50%" }, size: 24,
-    posLg: { top: "50%", left: "96%" }, sizeLg: 30 },
+    pos: { top: "94%", left: "50%" }, size: 28,
+    posLg: { top: "50%", left: "96%" }, sizeLg: 36 },
   { id: "travel",  name: "Travel",  icon: "✈️", status: "in-progress", pct: 45,
     accent: { from: "#6FD6D0", to: "#2E9E97", shadow: "rgba(46,158,151,0.4)" },
-    pos: { top: "70%", left: "12%" }, size: 30,
-    posLg: { top: "75%", left: "76%" }, sizeLg: 37 },
+    pos: { top: "74%", left: "10%" }, size: 34,
+    posLg: { top: "75%", left: "76%" }, sizeLg: 44 },
   { id: "family",  name: "Family",  icon: "👨‍👩‍👧", status: "locked", pct: 0,
     accent: { from: "#C3CBD6", to: "#AAB4C0", shadow: "rgba(0,0,0,0.2)" },
-    pos: { top: "30%", left: "12%" }, size: 24,
-    posLg: { top: "75%", left: "24%" }, sizeLg: 30 },
+    pos: { top: "26%", left: "10%" }, size: 28,
+    posLg: { top: "75%", left: "24%" }, sizeLg: 36 },
 ];
 
-const SELECTED_SIZE = 47;    // % of the field's height, below `lg`
-const SELECTED_SIZE_LG = 58; // % of the field's height, at `lg`+
+const SELECTED_SIZE = 52;    // % of the field's height, below `lg`
+const SELECTED_SIZE_LG = 70; // % of the field's height, at `lg`+
 const STARTING_SLOTS = Object.fromEntries(CLUSTERS.map(c => [c.id, { pos: c.pos, posLg: c.posLg }]));
 
 /**
@@ -90,7 +90,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
         />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-[1400px] px-6 lg:px-12 pt-6 pb-8">
+      <div className="relative z-10 mx-auto max-w-[1400px] px-6 lg:px-12 pt-5 pb-6">
         <DashboardNav />
 
         <button
@@ -102,7 +102,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
         </button>
 
         {/* ── title + legend card ── */}
-        <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-r from-[#EAF2E1] to-[#E4EEF2] dark:from-[#152218] dark:to-[#101E2A] px-7 py-5 mb-5 transition-colors duration-300">
+        <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-r from-[#EAF2E1] to-[#E4EEF2] dark:from-[#152218] dark:to-[#101E2A] px-7 py-5 mb-9 transition-colors duration-300">
           <h1 className="m-0 mb-1 text-[34px] font-black text-[#1F3315] dark:text-[#EFF7E8]" style={nunito}>
             Clusters
           </h1>
@@ -148,7 +148,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
           {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08] aspect-square h-[47%] lg:h-[58%]"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08] aspect-square h-[52%] lg:h-[70%]"
           />
 
           {CLUSTERS.map(cluster => (
