@@ -12,6 +12,7 @@ import ProgressStatsBand from "../components/dashboard/ProgressStatsBand.jsx";
 import MilestonesCard from "../components/dashboard/MilestonesCard.jsx";
 import ReviewsTotalCard from "../components/dashboard/ReviewsTotalCard.jsx";
 import ClustersPage from "./ClustersPage.jsx";
+import ReviewSession from "./ReviewSession.jsx";
 
 export default function Dashboard() {
   // ── Sub-navigation (placeholder — swap for a router later) ─────────
@@ -119,7 +120,7 @@ export default function Dashboard() {
 
   // ── Navigation handlers (placeholder — wire to router / tabs later) ──
   const startLessons     = () => console.log("→ New Lesson Pipeline");
-  const startReview      = () => console.log("→ Standard Review");
+  const startReview      = () => setView("review");
   const startAltReview   = () => console.log("→ Alternative Review (Image Sandbox)");
   const goToClustersTab  = () => setView("clusters");
   const goToCluster      = (id) => { setClusterToOpen(id); setView("clusters"); };
@@ -132,6 +133,9 @@ export default function Dashboard() {
 
   if (view === "clusters") {
     return <ClustersPage onBack={() => setView("home")} initialSelectedId={clusterToOpen} />;
+  }
+  if (view === "review") {
+    return <ReviewSession onBack={() => setView("home")} />;
   }
 
   return (

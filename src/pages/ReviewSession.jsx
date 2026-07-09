@@ -1,0 +1,523 @@
+import { useState } from "react";
+import { useAuth } from "../context/AuthContext.jsx";
+
+const nunito = { fontFamily: "'Nunito',sans-serif" };
+const quicksand = { fontFamily: "'Quicksand',sans-serif" };
+
+// ── placeholder review queue (replace with API fetch) ──
+// e.g. useEffect(() => { fetch("/api/reviews/next").then(r => r.json()).then(setQueue) }, [])
+// `accepted` is the grading list; everything else is revealed only once the user answers.
+const WORDS = [
+  {
+    id: "tuyen",
+    thai: "ตู้เย็น",
+    roman: "dtûu-yen",
+    definition: "fridge",
+    accepted: ["fridge", "refrigerator", "the fridge"],
+    tags: ["General", "Common Use"],
+    thaiAlt: [{ thai: "ตู้แช่", en: "chiller" }],
+    engAlt: ["refrigerator", "icebox"],
+    userSyns: ["cooler"],
+    example: {
+      thai: "ฉันหาไอศกรีมในตู้เย็นไม่เจอ",
+      en: "Damn I couldn't find the ice cream in the fridge",
+    },
+    composition: [
+      { id: "tu",  thai: "ตู้",   en: "Cabinet" },
+      { id: "yen", thai: "เย็น", en: "Cold" },
+    ],
+    dictionaries: [
+      { id: "gt", name: "Google Translate", kind: "google" },
+      { id: "longdo", name: "Longdo", kind: "generic" },
+    ],
+    note: null,
+  },
+  {
+    id: "maa",
+    thai: "หมา",
+    roman: "mǎa",
+    definition: "dog",
+    accepted: ["dog", "a dog"],
+    tags: ["General", "Animals"],
+    thaiAlt: [{ thai: "สุนัข", en: "dog (formal)" }],
+    engAlt: ["hound", "pup"],
+    userSyns: [],
+    example: {
+      thai: "หมาตัวนี้น่ารักมาก",
+      en: "This dog is very cute",
+    },
+    composition: [],
+    dictionaries: [{ id: "gt", name: "Google Translate", kind: "google" }],
+    note: "Barks at the mail carrier every morning 🐶",
+  },
+];
+
+const normalize = (s) => s.trim().toLowerCase().replace(/[.!?]+$/, "");
+
+export default function ReviewSession({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
+  const { user } = useAuth();
+  const [index, setIndex] = useState(0);
+  const word = WORDS[index];
+  const isLast = index === WORDS.length - 1;
+
+  return (
+    <div
+      className="relative min-h-screen overflow-hidden bg-white dark:bg-[#0A1424] transition-colors duration-300"
+      style={quicksand}
+    >
+      {/* ── top bar ── */}
+      <header className="relative z-10 flex items-center justify-between px-6 lg:px-10 py-4">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-2 bg-transparent border-none cursor-pointer text-[15px] font-extrabold text-[#2D3748] dark:text-[#E8F0F8] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
+          style={nunito}
+        >
+          <HomeIcon className="w-5 h-5" />
+          Back
+        </button>
+
+        <h1 className="m-0 text-[19px] text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>
+          Vocabulary <span className="font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>Meaning</span>
+        </h1>
+
+        <div
+          className="w-11 h-11 rounded-full overflow-hidden border-2 border-[#E2E8F0] dark:border-[#243A56] bg-linear-to-br from-[#7BC74D] to-[#A8E06C] flex items-center justify-center text-white text-[17px] font-black shrink-0"
+          style={nunito}
+        >
+          {user?.name?.[0]?.toUpperCase() || "U"}
+        </div>
+      </header>
+
+      {/* key on word id → all answer/reveal/customization state resets on Next */}
+      <ReviewCard key={word.id} word={word} onOpenWord={onOpenWord} isLast={isLast} onNext={() => setIndex((i) => (i + 1) % WORDS.length)} />
+    </div>
+  );
+}
+
+function ReviewCard({ word, onOpenWord, isLast, onNext }) {
+  const [value, setValue] = useState("");
+  const [answered, setAnswered] = useState(false);
+  const [correct, setCorrect] = useState(false);
+
+  const accepted = [word.definition, ...word.accepted].map(normalize);
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!value.trim() || answered) return;
+    setCorrect(accepted.includes(normalize(value)));
+    setAnswered(true);
+  };
+
+  return (
+    <>
+      {/* ── hero: the prompt word + (once answered) pronunciation ── */}
+      <section className="relative bg-gradient-to-b from-[#DCEFA2] to-[#E9F5CC] dark:from-[#1A2A12] dark:to-[#15230E] transition-colors duration-300 px-6 py-12 lg:py-14">
+        <div className="flex items-center justify-center gap-4">
+          <span className="text-[clamp(52px,9vw,84px)] font-black leading-none text-[#1B2A12] dark:text-[#EAF5CC]" style={nunito}>
+            {word.thai}
+          </span>
+          {answered && (
+            <button
+              aria-label="Play pronunciation"
+              title="Play pronunciation"
+              className="flex items-center justify-center w-11 h-11 rounded-full bg-white/70 dark:bg-white/10 text-[#3E7A2E] dark:text-[#A8E06C] border-none cursor-pointer hover:bg-white transition-colors shrink-0"
+              style={{ animation: "mmm-pop 0.4s cubic-bezier(.34,1.56,.64,1) both" }}
+            >
+              <SpeakerIcon className="w-6 h-6" />
+            </button>
+          )}
+        </div>
+      </section>
+
+      <div className="relative z-10 mx-auto max-w-[1180px] px-6 lg:px-10 pt-8 pb-16">
+        {/* ── answer box ── */}
+        {!answered ? (
+          <form onSubmit={submit}>
+            <div className="flex items-stretch gap-3 rounded-2xl border-2 border-[#B9D98A] dark:border-[#3A5A2A] bg-[#F1F8E2] dark:bg-[#14210D] overflow-hidden focus-within:border-[#7BC74D] transition-colors">
+              <input
+                autoFocus
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                placeholder="Type what this word means…"
+                className="flex-1 bg-transparent border-none outline-none px-6 py-4 text-[17px] text-center text-[#2D3748] dark:text-[#E8F0F8] placeholder:text-[#9AAE7C] dark:placeholder:text-[#5E7A4A]"
+                style={quicksand}
+              />
+              <button
+                type="submit"
+                disabled={!value.trim()}
+                className="shrink-0 px-6 my-2 mr-2 rounded-xl bg-[#4E9A46] disabled:bg-[#B9C9A8] text-white text-[15px] font-extrabold cursor-pointer disabled:cursor-not-allowed border-none transition-colors hover:bg-[#3E7A2E]"
+                style={nunito}
+              >
+                Check
+              </button>
+            </div>
+            <p className="mt-2.5 text-center text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+              Press Enter to check your answer.
+            </p>
+          </form>
+        ) : (
+          <div
+            className={`flex items-center gap-3 rounded-2xl border-2 px-6 py-4 ${
+              correct
+                ? "border-[#8FD46A] bg-[#EBF7DC] dark:border-[#3A6A2A] dark:bg-[#16260E]"
+                : "border-[#F0A79F] bg-[#FCECEA] dark:border-[#6A2A28] dark:bg-[#2A1512]"
+            }`}
+            style={{ animation: "mmm-rise 0.4s ease both" }}
+          >
+            <span
+              className={`flex items-center justify-center w-8 h-8 rounded-full shrink-0 text-white ${correct ? "bg-[#4E9A46]" : "bg-[#D9534F]"}`}
+            >
+              {correct ? <CheckIcon className="w-5 h-5" /> : <CrossIcon className="w-4 h-4" />}
+            </span>
+            <div className="min-w-0">
+              <p className={`m-0 text-[15px] font-extrabold ${correct ? "text-[#2E6A22] dark:text-[#A8E06C]" : "text-[#A33530] dark:text-[#F0A79F]"}`} style={nunito}>
+                {correct ? "Correct!" : "Not quite —"}
+                <span className="font-bold" style={quicksand}>
+                  {" "}you wrote “{value.trim()}”.
+                </span>
+              </p>
+              {!correct && (
+                <p className="m-0 text-[14px] text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
+                  The answer is <span className="font-bold text-[#2D3748] dark:text-[#E8F0F8]">{word.definition}</span>.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── reveal: everything below appears only after answering ── */}
+        {answered && (
+          <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-10 mt-10" style={{ animation: "mmm-rise 0.5s 0.1s ease both" }}>
+            <MeaningColumn word={word} onOpenWord={onOpenWord} />
+            <SideColumn word={word} onOpenWord={onOpenWord} />
+          </div>
+        )}
+
+        {/* ── next ── */}
+        {answered && (
+          <div className="flex justify-center mt-12" style={{ animation: "mmm-rise 0.5s 0.25s ease both" }}>
+            <button
+              onClick={onNext}
+              className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
+              style={nunito}
+            >
+              {isLast ? "Back to start" : "Next word"} <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/* ─────────────────────────── left column ─────────────────────────── */
+function MeaningColumn({ word, onOpenWord }) {
+  const [userSyns, setUserSyns] = useState(word.userSyns);
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  const addSyn = (e) => {
+    e.preventDefault();
+    const v = draft.trim();
+    if (v) setUserSyns((s) => [...s, v]);
+    setDraft("");
+    setAdding(false);
+  };
+
+  return (
+    <section>
+      <h2 className="m-0 pb-2 text-[24px] font-black text-[#1A202C] dark:text-[#F0F6FC] border-b-2 border-[#EDEFF2] dark:border-[#1E3050]" style={nunito}>
+        Meaning
+      </h2>
+
+      <div className="mt-5 flex flex-col gap-5">
+        <Row label="Definition">
+          <span className="text-[18px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.definition}</span>
+        </Row>
+
+        <div className="flex flex-wrap gap-2">
+          {word.tags.map((t) => (
+            <span key={t} className="rounded-full bg-[#8A94A8] dark:bg-white/10 px-3.5 py-1 text-[13px] font-bold text-white dark:text-[#D6E2F0]" style={quicksand}>
+              {t}
+            </span>
+          ))}
+        </div>
+
+        <Row label="Thai Alternative">
+          <span className="flex flex-wrap gap-x-2 gap-y-1 items-baseline">
+            {word.thaiAlt.map((a) => (
+              <button
+                key={a.thai}
+                onClick={() => onOpenWord(a.thai)}
+                title={`Open “${a.thai}” in a dictionary`}
+                className="bg-transparent border-none cursor-pointer p-0 text-[17px] font-bold text-[#3E7A2E] dark:text-[#A8E06C] underline decoration-dotted decoration-1 underline-offset-4 hover:decoration-solid"
+                style={quicksand}
+              >
+                {a.thai}
+              </button>
+            ))}
+            <span className="text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+              (tap to open in a dictionary)
+            </span>
+          </span>
+        </Row>
+
+        <Row label="Alternative">
+          <span className="text-[16px] text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
+            {word.engAlt.join(", ")}
+          </span>
+        </Row>
+
+        <Row label="User Synonyms">
+          <div className="flex flex-wrap items-center gap-2">
+            {userSyns.map((s) => (
+              <span key={s} className="group inline-flex items-center gap-1.5 rounded-full bg-[#EDEFF2] dark:bg-white/10 pl-3 pr-2 py-1 text-[14px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
+                {s}
+                <button
+                  onClick={() => setUserSyns((arr) => arr.filter((x) => x !== s))}
+                  aria-label={`Remove ${s}`}
+                  className="flex items-center justify-center w-4 h-4 rounded-full bg-black/10 dark:bg-white/20 text-[#5A6A70] dark:text-[#C4D2E0] border-none cursor-pointer hover:bg-[#D9534F] hover:text-white transition-colors text-[11px] leading-none"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+
+            {adding ? (
+              <form onSubmit={addSyn} className="inline-flex">
+                <input
+                  autoFocus
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={addSyn}
+                  placeholder="synonym…"
+                  className="w-28 rounded-full bg-white dark:bg-[#0F1E35] border border-[#B9D98A] dark:border-[#3A5A2A] outline-none px-3 py-1 text-[14px] text-[#2D3748] dark:text-[#E8F0F8]"
+                  style={quicksand}
+                />
+              </form>
+            ) : (
+              <button
+                onClick={() => setAdding(true)}
+                className="inline-flex items-center gap-1 rounded-full bg-[#4A5568] dark:bg-[#243A56] px-3 py-1 text-[13px] font-bold text-white border-none cursor-pointer hover:bg-[#2D3748] transition-colors"
+                style={quicksand}
+              >
+                + Synonyms
+              </button>
+            )}
+          </div>
+        </Row>
+
+        <div>
+          <h3 className="m-0 mb-1.5 text-[17px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Example</h3>
+          <p className="m-0 text-[17px] text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.example.thai}</p>
+          <p className="m-0 mt-0.5 text-[15px] italic text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{word.example.en}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Row({ label, children }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <span className="text-[16px] font-black italic text-[#1A202C] dark:text-[#F0F6FC] shrink-0" style={nunito}>{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/* ─────────────────────────── right column ─────────────────────────── */
+function SideColumn({ word, onOpenWord }) {
+  const [dicts, setDicts] = useState(word.dictionaries);
+  const [managing, setManaging] = useState(false);
+  const [newDict, setNewDict] = useState("");
+
+  const [note, setNote] = useState(word.note);
+  const [editingNote, setEditingNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState(word.note || "");
+
+  const addDict = (e) => {
+    e.preventDefault();
+    const v = newDict.trim();
+    if (v) setDicts((d) => [...d, { id: `d${Date.now()}`, name: v, kind: "generic" }]);
+    setNewDict("");
+  };
+
+  const saveNote = () => {
+    setNote(noteDraft.trim() || null);
+    setEditingNote(false);
+  };
+
+  return (
+    <aside className="flex flex-col gap-7">
+      {/* dictionaries */}
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="m-0 text-[20px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Dictionaries</h3>
+          <button
+            onClick={() => setManaging((m) => !m)}
+            className="bg-transparent border-none cursor-pointer text-[14px] font-bold text-[#7A8696] dark:text-[#8AA6C4] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
+            style={quicksand}
+          >
+            {managing ? "Done" : "Manage ›"}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          {dicts.map((d) => (
+            <span key={d.id} className="relative group">
+              <button
+                onClick={() => onOpenWord(d.id)}
+                disabled={managing}
+                className="flex items-center gap-2 rounded-xl bg-[#F0F3F6] dark:bg-[#0F1E35] px-3.5 py-2.5 border border-[#E2E8F0] dark:border-[#243A56] cursor-pointer hover:border-[#7BC74D] transition-colors disabled:cursor-default"
+              >
+                <DictIcon kind={d.kind} className="w-4.5 h-4.5" />
+                <span className="text-[13px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{d.name}</span>
+              </button>
+              {managing && (
+                <button
+                  onClick={() => setDicts((arr) => arr.filter((x) => x.id !== d.id))}
+                  aria-label={`Remove ${d.name}`}
+                  className="absolute -top-2 -right-2 flex items-center justify-center w-5 h-5 rounded-full bg-[#D9534F] text-white border-2 border-white dark:border-[#0A1424] cursor-pointer text-[11px] leading-none"
+                >
+                  ×
+                </button>
+              )}
+            </span>
+          ))}
+
+          {managing ? (
+            <form onSubmit={addDict} className="inline-flex">
+              <input
+                autoFocus
+                value={newDict}
+                onChange={(e) => setNewDict(e.target.value)}
+                placeholder="Add dictionary…"
+                className="w-36 rounded-xl bg-white dark:bg-[#0F1E35] border border-dashed border-[#B9C4D2] dark:border-[#3A5A7A] outline-none px-3 py-2.5 text-[13px] text-[#2D3748] dark:text-[#E8F0F8]"
+                style={quicksand}
+              />
+            </form>
+          ) : (
+            <button
+              onClick={() => setManaging(true)}
+              aria-label="Add dictionary"
+              className="flex items-center justify-center w-11 rounded-xl border border-dashed border-[#B9C4D2] dark:border-[#3A5A7A] text-[#7A8696] dark:text-[#8AA6C4] cursor-pointer hover:border-[#7BC74D] hover:text-[#3E7A2E] transition-colors text-[20px] font-bold bg-transparent"
+            >
+              +
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* note */}
+      <div>
+        <h3 className="m-0 mb-3 text-[20px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Note</h3>
+        {editingNote ? (
+          <div>
+            <textarea
+              autoFocus
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              rows={3}
+              placeholder="Write a note to remember this word…"
+              className="w-full rounded-2xl bg-white dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] outline-none focus:border-[#7BC74D] px-4 py-3 text-[14px] text-[#2D3748] dark:text-[#E8F0F8] resize-none"
+              style={quicksand}
+            />
+            <div className="flex gap-2 mt-2">
+              <button onClick={saveNote} className="rounded-lg bg-[#4E9A46] text-white px-4 py-2 text-[13px] font-bold border-none cursor-pointer hover:bg-[#3E7A2E] transition-colors" style={quicksand}>Save</button>
+              <button onClick={() => setEditingNote(false)} className="rounded-lg bg-transparent text-[#7A8696] dark:text-[#8AA6C4] px-4 py-2 text-[13px] font-bold border-none cursor-pointer" style={quicksand}>Cancel</button>
+            </div>
+          </div>
+        ) : note ? (
+          <button
+            onClick={() => { setNoteDraft(note); setEditingNote(true); }}
+            className="w-full text-left rounded-2xl bg-[#FFF9E6] dark:bg-[#2A2410] border border-[#F0E4B0] dark:border-[#4A3F1A] px-4 py-3 cursor-pointer hover:border-[#E0C860] transition-colors"
+          >
+            <p className="m-0 text-[14px] text-[#5A4A20] dark:text-[#E0D5A8]" style={quicksand}>{note}</p>
+          </button>
+        ) : (
+          <button
+            onClick={() => { setNoteDraft(""); setEditingNote(true); }}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#4A5568] dark:bg-[#243A56] px-4 py-2.5 text-[14px] font-bold text-white border-none cursor-pointer hover:bg-[#2D3748] transition-colors"
+            style={quicksand}
+          >
+            <span className="text-[16px] leading-none">+</span> Add Note
+          </button>
+        )}
+      </div>
+
+      {/* word composition — only when the word is built from multiple parts */}
+      {word.composition.length > 0 && (
+        <div>
+          <h3 className="m-0 mb-3 text-[20px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Word composition</h3>
+          <div className="flex flex-wrap gap-3">
+            {word.composition.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => onOpenWord(c.id)}
+                title={`Open “${c.thai}” in a dictionary`}
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-4 cursor-pointer hover:-translate-y-1 hover:shadow-[0_8px_20px_rgba(0,0,0,0.1)] hover:border-[#7BC74D] transition-all duration-200"
+              >
+                <span className="text-[26px] font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>{c.thai}</span>
+                <span className="text-[13px] font-bold text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{c.en}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+/* ─────────────────────────── icons ─────────────────────────── */
+function HomeIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M4 11.5 12 4l8 7.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6 10v9h12v-9" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M10 19v-5h4v5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function SpeakerIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" />
+      <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CheckIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M5 12.5 10 17.5 19 7.5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function CrossIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function DictIcon({ kind, className }) {
+  if (kind === "google") {
+    return (
+      <svg viewBox="0 0 24 24" className={className}>
+        <circle cx="12" cy="12" r="10" fill="#4285F4" />
+        <path d="M7 8h6M10 8v8M8 15.5c3 0 5-2 5-4.5" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H17a2 2 0 0 1 2 2v14a1 1 0 0 0-1-1H6.5A1.5 1.5 0 0 1 5 16.5v-12Z" fill="#7BC74D" />
+      <path d="M9 8h6M9 11h6" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
