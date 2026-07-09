@@ -122,7 +122,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
         />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-[1400px] px-6 lg:px-12 pt-4 pb-5">
+      <div className="relative z-10 mx-auto max-w-[1400px] px-6 lg:px-12 pt-4 pb-5 flex flex-col lg:min-h-[calc(100vh-2rem)]">
         <DashboardNav />
 
         <button
@@ -172,32 +172,37 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
           </div>
         </div>
 
-        {/* ── scatter field: a square below `lg` (compact hexagon, no overlap on narrow
-             screens) that widens into a low band at `lg`+ so the same six orbs spread
-             out toward its edges instead of staying bunched in the middle. Height-capped
-             so the whole page still fits without scrolling on short "fullscreen" windows. ── */}
-        <div className="relative mx-auto aspect-square lg:aspect-[2.9/1] w-[min(100%,600px)] lg:w-[min(100%,820px)]">
-          {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08] aspect-square h-[46%] lg:h-[78%]"
-          />
-
-          {CLUSTERS.map(cluster => (
-            <ClusterOrb
-              key={cluster.id}
-              cluster={cluster}
-              pos={slots[cluster.id].pos}
-              posLg={slots[cluster.id].posLg}
-              size={cluster.size}
-              sizeLg={cluster.sizeLg}
-              isSelected={selectedId === cluster.id}
-              isDimmed={filter ? cluster.status !== filter && selectedId !== cluster.id : false}
-              selectedSize={SELECTED_SIZE}
-              selectedSizeLg={SELECTED_SIZE_LG}
-              onSelect={handleSelect}
+        {/* ── field wrapper: on `lg`+ this grows to fill the leftover vertical space and
+             centers the field within it, so the orbs sit in the middle of the screen
+             instead of hugging the title — pushing the word preview + CTA down toward
+             the bottom, where there used to be a stretch of empty space. ── */}
+        <div className="lg:flex-1 lg:flex lg:flex-col lg:justify-center">
+          {/* ── scatter field: a square below `lg` (compact hexagon, no overlap on narrow
+               screens) that widens into a low band at `lg`+ so the same six orbs spread
+               out toward its edges instead of staying bunched in the middle. ── */}
+          <div className="relative mx-auto aspect-square lg:aspect-[2.9/1] w-[min(100%,600px)] lg:w-[min(100%,820px)]">
+            {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08] aspect-square h-[46%] lg:h-[78%]"
             />
-          ))}
+
+            {CLUSTERS.map(cluster => (
+              <ClusterOrb
+                key={cluster.id}
+                cluster={cluster}
+                pos={slots[cluster.id].pos}
+                posLg={slots[cluster.id].posLg}
+                size={cluster.size}
+                sizeLg={cluster.sizeLg}
+                isSelected={selectedId === cluster.id}
+                isDimmed={filter ? cluster.status !== filter && selectedId !== cluster.id : false}
+                selectedSize={SELECTED_SIZE}
+                selectedSizeLg={SELECTED_SIZE_LG}
+                onSelect={handleSelect}
+              />
+            ))}
+          </div>
         </div>
 
         {/* ── word preview for the selected cluster — desktop only, uses the space
