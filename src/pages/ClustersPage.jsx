@@ -81,23 +81,23 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
         />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-[1400px] px-6 lg:px-12 pt-8 pb-14">
+      <div className="relative z-10 mx-auto max-w-[1400px] px-6 lg:px-12 pt-6 pb-8">
         <DashboardNav />
 
         <button
           onClick={onBack}
-          className="mb-4 flex items-center gap-1 bg-transparent border-none cursor-pointer text-[15px] font-bold text-[#7A8696] dark:text-[#8AA6C4] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
+          className="mb-3 flex items-center gap-1 bg-transparent border-none cursor-pointer text-[15px] font-bold text-[#7A8696] dark:text-[#8AA6C4] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
           style={quicksand}
         >
           <span aria-hidden="true" className="text-[18px] leading-none">‹</span> Back
         </button>
 
         {/* ── title + legend card ── */}
-        <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-r from-[#EAF2E1] to-[#E4EEF2] dark:from-[#152218] dark:to-[#101E2A] px-7 py-6 mb-6 transition-colors duration-300">
+        <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-r from-[#EAF2E1] to-[#E4EEF2] dark:from-[#152218] dark:to-[#101E2A] px-7 py-5 mb-5 transition-colors duration-300">
           <h1 className="m-0 mb-1 text-[34px] font-black text-[#1F3315] dark:text-[#EFF7E8]" style={nunito}>
             Clusters
           </h1>
-          <p className="m-0 mb-5 text-[15px] text-[#4A6A38] dark:text-[#A8BCA0]" style={quicksand}>
+          <p className="m-0 mb-4 text-[15px] text-[#4A6A38] dark:text-[#A8BCA0]" style={quicksand}>
             Tap an orb to bring it forward and see how you're doing.
           </p>
 
@@ -133,8 +133,10 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
 
         {/* ── scatter field: a square that scales fluidly with viewport width, so the
              hexagon layout below never overlaps (narrow screens) or runs out past its
-             bounds (wide screens) — every orb size/position is a % of this box. ── */}
-        <div className="relative mx-auto w-full max-w-[640px] lg:max-w-[860px] xl:max-w-[1040px] aspect-square">
+             bounds (wide screens) — every orb size/position is a % of this box. Capped
+             by viewport height too, so the whole page still fits without scrolling on
+             short/wide "fullscreen" windows. ── */}
+        <div className="relative mx-auto aspect-square" style={{ width: "min(100%, 600px, 42vh)" }}>
           {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
           <span
             aria-hidden="true"
@@ -157,7 +159,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
         </div>
 
         {/* ── continue CTA for the selected, unlocked cluster ── */}
-        <div className="flex justify-center mt-6 h-13">
+        <div className="flex justify-center mt-4 h-13">
           {selected && selected.status !== "locked" && (
             <button
               onClick={() => onOpenCluster(selected.id)}
