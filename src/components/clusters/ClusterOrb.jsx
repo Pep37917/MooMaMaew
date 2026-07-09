@@ -3,8 +3,11 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
 /**
  * A single cluster "orb" in the scatter field.
- * pos: { top, left } as CSS percentages for the orb's current resting slot.
- * size: diameter (px) at rest; selectedSize: diameter (px) when selected.
+ * pos: { top, left } — % of the (square) field container, for the orb's resting slot.
+ * size / selectedSize: diameter as % of the field container's width.
+ * Each orb establishes its own CSS container (`container-type: inline-size`) so its
+ * internal icon/label/% text can be sized in `cqw` — proportional to its own rendered
+ * width, whether it's a small mobile orb or a large centered one.
  */
 export default function ClusterOrb({ cluster, pos, size: restSize, isSelected, isDimmed, selectedSize, onSelect }) {
   const locked = cluster.status === "locked";
@@ -19,13 +22,14 @@ export default function ClusterOrb({ cluster, pos, size: restSize, isSelected, i
       className={`
         group absolute flex items-center justify-center rounded-full border-none p-0
         transition-[top,left,width,height,opacity,box-shadow] duration-[550ms]
+        [container-type:inline-size]
         ${locked ? "cursor-not-allowed" : "cursor-pointer"}
       `}
       style={{
         top: isSelected ? "50%" : pos.top,
         left: isSelected ? "50%" : pos.left,
-        width: size,
-        height: size,
+        width: `${size}%`,
+        height: `${size}%`,
         transform: "translate(-50%,-50%)",
         transitionTimingFunction: "cubic-bezier(.34,1.4,.64,1)",
         zIndex: isSelected ? 30 : 10,
@@ -44,7 +48,7 @@ export default function ClusterOrb({ cluster, pos, size: restSize, isSelected, i
           aria-hidden="true"
           className="absolute -z-10 rounded-full"
           style={{
-            inset: -18,
+            inset: "-8%",
             background: cluster.accent.to,
             opacity: 0.28,
             filter: "blur(22px)",
@@ -55,27 +59,27 @@ export default function ClusterOrb({ cluster, pos, size: restSize, isSelected, i
 
       {/* ── locked state ── */}
       {locked && (
-        <LockIcon className="w-6 h-6 text-white/85" />
+        <LockIcon className="w-[26%] h-[26%] text-white/85" />
       )}
 
-      {/* ── unselected, unlocked state: faint icon + thin progress ring ── */}
+      {/* ── unselected, unlocked state: faint icon + thin progress ring/border ── */}
       {!locked && !isSelected && (
         <>
           <span
             aria-hidden="true"
-            className="absolute inset-1 rounded-full"
+            className="absolute inset-[4%] rounded-full"
             style={{
               background: `conic-gradient(rgba(255,255,255,0.95) ${cluster.pct}%, rgba(255,255,255,0.28) 0)`,
               mask: "radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px))",
               WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px))",
             }}
           />
-          <span className="text-[26px] opacity-80 group-hover:opacity-100 group-hover:scale-110 transition-all duration-200" aria-hidden="true">
+          <span className="text-[28cqw] opacity-80 group-hover:opacity-100 group-hover:scale-110 transition-all duration-200" aria-hidden="true">
             {cluster.icon}
           </span>
           {mastered && (
-            <span className="absolute top-1.5 right-1.5 flex w-6 h-6 items-center justify-center rounded-full bg-white shadow-sm">
-              <CheckIcon className="w-3.5 h-3.5 text-[#3E7A2E]" />
+            <span className="absolute top-[6%] right-[6%] flex w-[22%] h-[22%] items-center justify-center rounded-full bg-white shadow-sm">
+              <CheckIcon className="w-[55%] h-[55%] text-[#3E7A2E]" />
             </span>
           )}
           {/* name tooltip on hover */}
@@ -92,27 +96,28 @@ export default function ClusterOrb({ cluster, pos, size: restSize, isSelected, i
         </>
       )}
 
-      {/* ── selected state: donut ring + icon + name pill + big % ── */}
-      {isSelected && (
-        <SelectedContent cluster={cluster} size={size} />
-      )}
+      {/* ── selected state: donut border + icon + name pill + big % ── */}
+      {isSelected && <SelectedContent cluster={cluster} />}
     </button>
   );
 }
 
-function SelectedContent({ cluster, size }) {
-  const STROKE = 8;
-  const R = size / 2 - STROKE / 2 - 1;
+// A fixed 0–100 coordinate system, scaled by the SVG itself to whatever pixel size the
+// orb actually renders at — so the ring always hugs the true edge as a clean border,
+// never "squeezed" relative to the fill, regardless of viewport or mid-transition size.
+function SelectedContent({ cluster }) {
+  const STROKE = 7;
+  const R = 50 - STROKE / 2 - 1;
   const C = 2 * Math.PI * R;
   const offset = C - (cluster.pct / 100) * C;
 
   return (
-    <div className="relative flex flex-col items-center justify-center gap-1.5" style={{ animation: "mmm-pop 0.5s 0.35s cubic-bezier(.34,1.4,.64,1) both" }}>
-      <svg viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={R} fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth={STROKE} />
+    <div className="relative flex flex-col items-center justify-center gap-[4%] w-full h-full" style={{ animation: "mmm-pop 0.5s 0.35s cubic-bezier(.34,1.4,.64,1) both" }}>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
+        <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth={STROKE} />
         <circle
           key={cluster.id}
-          cx={size / 2} cy={size / 2} r={R} fill="none" stroke="#fff" strokeWidth={STROKE} strokeLinecap="round"
+          cx="50" cy="50" r={R} fill="none" stroke="#fff" strokeWidth={STROKE} strokeLinecap="round"
           style={{
             "--ring-len": C, "--ring-off": offset,
             strokeDasharray: C, strokeDashoffset: C,
@@ -122,15 +127,15 @@ function SelectedContent({ cluster, size }) {
         />
       </svg>
 
-      <span className="text-[34px] drop-shadow-sm" aria-hidden="true">{cluster.icon}</span>
+      <span className="text-[15cqw] drop-shadow-sm" aria-hidden="true">{cluster.icon}</span>
       <span
-        className="rounded-full bg-white px-4 py-1.5 text-[16px] font-black text-[#2D3748] shadow-sm"
+        className="rounded-full bg-white px-[7%] py-[3%] text-[7cqw] font-black text-[#2D3748] shadow-sm whitespace-nowrap"
         style={nunito}
       >
         {cluster.name}
       </span>
-      <span className="text-[26px] font-black text-white drop-shadow-sm" style={nunito}>
-        {cluster.pct}<span className="text-[15px] font-extrabold align-top">%</span>
+      <span className="text-[11cqw] font-black text-white drop-shadow-sm" style={nunito}>
+        {cluster.pct}<span className="text-[6cqw] font-extrabold align-top">%</span>
       </span>
     </div>
   );
