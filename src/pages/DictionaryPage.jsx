@@ -103,7 +103,7 @@ export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => co
         </div>
       </header>
 
-      <div className="relative z-10 mx-auto max-w-[1300px] px-6 lg:px-10 pt-4 pb-16 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14">
+      <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 pt-8 lg:pt-14 pb-20 grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16">
         <MeaningColumn word={word} onOpenWord={onOpenWord} />
         <ClauseColumn word={word} />
       </div>
@@ -128,47 +128,47 @@ function MeaningColumn({ word, onOpenWord }) {
   return (
     <section>
       {/* word header: pill + english + pronunciation + mastery */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 mb-7">
-        <span className="rounded-2xl bg-[#4FB06A] px-5 py-2.5 text-[28px] font-black text-white leading-none shadow-[0_3px_10px_rgba(79,176,106,0.4)]" style={nunito}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 mb-8">
+        <span className="rounded-2xl bg-[#4FB06A] px-6 py-3 text-[34px] font-black text-white leading-none shadow-[0_3px_10px_rgba(79,176,106,0.4)]" style={nunito}>
           {word.thai}
         </span>
-        <span className="text-[28px] font-medium text-[#8A94A0] dark:text-[#8AA6C4] leading-none" style={quicksand}>
+        <span className="text-[32px] font-medium text-[#8A94A0] dark:text-[#8AA6C4] leading-none" style={quicksand}>
           {word.en}
         </span>
         <button
           aria-label="Play pronunciation"
           title="Play pronunciation"
-          className="flex items-center justify-center w-10 h-10 rounded-full bg-[#F0F3F6] dark:bg-white/10 text-[#5A6A70] dark:text-[#A8BCA0] border-none cursor-pointer hover:bg-[#E2E8F0] transition-colors shrink-0"
+          className="flex items-center justify-center w-11 h-11 rounded-full bg-[#F0F3F6] dark:bg-white/10 text-[#5A6A70] dark:text-[#A8BCA0] border-none cursor-pointer hover:bg-[#E2E8F0] transition-colors shrink-0"
         >
-          <SpeakerIcon className="w-5 h-5" />
+          <SpeakerIcon className="w-6 h-6" />
         </button>
         <span className="sm:ml-auto">
           <MasteryBadge level={word.mastery} />
         </span>
       </div>
 
-      <h2 className="m-0 pb-2 text-[26px] font-black text-[#1A202C] dark:text-[#F0F6FC] border-b-2 border-[#EDEFF2] dark:border-[#1E3050]" style={nunito}>
+      <h2 className="m-0 pb-2.5 text-[30px] font-black text-[#1A202C] dark:text-[#F0F6FC] border-b-2 border-[#EDEFF2] dark:border-[#1E3050]" style={nunito}>
         Meaning
       </h2>
 
-      <div className="mt-5 flex flex-col gap-5">
+      <div className="mt-6 flex flex-col gap-6">
         <Row label="Definition">
-          <span className="text-[18px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.definition}</span>
+          <span className="text-[20px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.definition}</span>
         </Row>
 
         {/* category tags — cluster-coloured first, then grey grammatical tags */}
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-3">
           {word.clusterTags.map((t) => (
             <span
               key={t.label}
-              className="rounded-full px-4 py-1.5 text-[14px] font-bold text-white shadow-sm"
+              className="rounded-full px-4.5 py-2 text-[15px] font-bold text-white shadow-sm"
               style={{ ...quicksand, background: CLUSTER_COLORS[t.cluster] || "#8A94A8" }}
             >
               {t.label}
             </span>
           ))}
           {word.typeTags.map((t) => (
-            <span key={t} className="rounded-full bg-[#8A94A8] dark:bg-white/10 px-4 py-1.5 text-[14px] font-bold text-white dark:text-[#D6E2F0]" style={quicksand}>
+            <span key={t} className="rounded-full bg-[#8A94A8] dark:bg-white/10 px-4.5 py-2 text-[15px] font-bold text-white dark:text-[#D6E2F0]" style={quicksand}>
               {t}
             </span>
           ))}
@@ -181,31 +181,31 @@ function MeaningColumn({ word, onOpenWord }) {
                 key={a.thai}
                 onClick={() => onOpenWord(a.thai)}
                 title={`Open “${a.thai}” in a dictionary`}
-                className="bg-transparent border-none cursor-pointer p-0 text-[17px] font-bold text-[#3E7A2E] dark:text-[#A8E06C] underline decoration-dotted decoration-1 underline-offset-4 hover:decoration-solid"
+                className="bg-transparent border-none cursor-pointer p-0 text-[19px] font-bold text-[#3E7A2E] dark:text-[#A8E06C] underline decoration-dotted decoration-1 underline-offset-4 hover:decoration-solid"
                 style={quicksand}
               >
                 {a.thai}
               </button>
             ))}
-            <span className="text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+            <span className="text-[14px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
               (tap to open in a dictionary)
             </span>
           </span>
         </Row>
 
-        <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
           <Row label="Alternative">
-            <span className="text-[16px] text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.engAlt}</span>
+            <span className="text-[17px] text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.engAlt}</span>
           </Row>
           <Row label="User Synonyms">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               {userSyns.map((s) => (
-                <span key={s} className="inline-flex items-center gap-1.5 rounded-full bg-[#EDEFF2] dark:bg-white/10 pl-3 pr-2 py-1 text-[14px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
+                <span key={s} className="inline-flex items-center gap-1.5 rounded-full bg-[#EDEFF2] dark:bg-white/10 pl-3.5 pr-2 py-1.5 text-[15px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
                   {s}
                   <button
                     onClick={() => setUserSyns((arr) => arr.filter((x) => x !== s))}
                     aria-label={`Remove ${s}`}
-                    className="flex items-center justify-center w-4 h-4 rounded-full bg-black/10 dark:bg-white/20 text-[#5A6A70] dark:text-[#C4D2E0] border-none cursor-pointer hover:bg-[#D9534F] hover:text-white transition-colors text-[11px] leading-none"
+                    className="flex items-center justify-center w-4.5 h-4.5 rounded-full bg-black/10 dark:bg-white/20 text-[#5A6A70] dark:text-[#C4D2E0] border-none cursor-pointer hover:bg-[#D9534F] hover:text-white transition-colors text-[12px] leading-none"
                   >
                     ×
                   </button>
@@ -219,14 +219,14 @@ function MeaningColumn({ word, onOpenWord }) {
                     onChange={(e) => setDraft(e.target.value)}
                     onBlur={addSyn}
                     placeholder="synonym…"
-                    className="w-28 rounded-full bg-white dark:bg-[#0F1E35] border border-[#B9D98A] dark:border-[#3A5A2A] outline-none px-3 py-1 text-[14px] text-[#2D3748] dark:text-[#E8F0F8]"
+                    className="w-28 rounded-full bg-white dark:bg-[#0F1E35] border border-[#B9D98A] dark:border-[#3A5A2A] outline-none px-3.5 py-1.5 text-[15px] text-[#2D3748] dark:text-[#E8F0F8]"
                     style={quicksand}
                   />
                 </form>
               ) : (
                 <button
                   onClick={() => setAdding(true)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#4A5568] dark:bg-[#243A56] px-3 py-1 text-[13px] font-bold text-white border-none cursor-pointer hover:bg-[#2D3748] transition-colors"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#4A5568] dark:bg-[#243A56] px-3.5 py-1.5 text-[14px] font-bold text-white border-none cursor-pointer hover:bg-[#2D3748] transition-colors"
                   style={quicksand}
                 >
                   + Synonyms
@@ -237,8 +237,8 @@ function MeaningColumn({ word, onOpenWord }) {
         </div>
 
         <div>
-          <h3 className="m-0 mb-1.5 text-[17px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Explanation</h3>
-          <p className="m-0 text-[16px] leading-relaxed text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.explanation}</p>
+          <h3 className="m-0 mb-2 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Explanation</h3>
+          <p className="m-0 text-[17px] leading-relaxed text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.explanation}</p>
         </div>
       </div>
     </section>
@@ -247,8 +247,8 @@ function MeaningColumn({ word, onOpenWord }) {
 
 function Row({ label, children }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <span className="text-[16px] font-black italic text-[#1A202C] dark:text-[#F0F6FC] shrink-0" style={nunito}>{label}</span>
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+      <span className="text-[17px] font-black italic text-[#1A202C] dark:text-[#F0F6FC] shrink-0" style={nunito}>{label}</span>
       {children}
     </div>
   );
@@ -260,21 +260,21 @@ function ClauseColumn({ word }) {
 
   return (
     <section>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2 border-b-2 border-[#EDEFF2] dark:border-[#1E3050]">
-        <h2 className="m-0 text-[26px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Clause</h2>
-        <span className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2.5 border-b-2 border-[#EDEFF2] dark:border-[#1E3050]">
+        <h2 className="m-0 text-[30px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Clause</h2>
+        <span className="flex items-center gap-5">
           <LegendDot color="#9CCB6B" label="Alive" />
           <LegendDot color="#F0A860" label="Dead" />
         </span>
       </div>
 
       {!word.finalConsonant && (
-        <p className="mt-4 text-[14px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+        <p className="mt-4 text-[15px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
           Open syllable — this word has no final consonant, so it isn’t in any class.
         </p>
       )}
 
-      <div className="mt-5 flex flex-col gap-4">
+      <div className="mt-6 flex flex-col gap-5">
         {CLAUSES.map((c) => (
           <ClauseRow key={c.id} clause={c} matched={c.id === matchId} finalConsonant={word.finalConsonant} />
         ))}
@@ -285,22 +285,22 @@ function ClauseColumn({ word }) {
 
 function ClauseRow({ clause, matched, finalConsonant }) {
   return (
-    <div className={`flex items-start gap-4 rounded-2xl px-2 py-1.5 transition-colors ${matched ? "bg-[#EBF7DC] dark:bg-[#16260E]" : ""}`}>
+    <div className={`flex items-start gap-5 rounded-2xl px-2.5 py-2 transition-colors ${matched ? "bg-[#EBF7DC] dark:bg-[#16260E]" : ""}`}>
       <span
-        className="flex items-center justify-center w-11 h-11 shrink-0 rounded-full text-white text-[13px] font-black shadow-sm"
+        className="flex items-center justify-center w-12 h-12 shrink-0 rounded-full text-white text-[14px] font-black shadow-sm"
         style={{ ...nunito, background: clause.alive ? "#9CCB6B" : "#F0A860" }}
       >
         {clause.label}
       </span>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 pt-1.5">
-        <span className="text-[16px] text-[#3A4658] dark:text-[#C4D2E0]" style={quicksand}>Consonant letters</span>
-        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 pt-2">
+        <span className="text-[17px] text-[#3A4658] dark:text-[#C4D2E0]" style={quicksand}>Consonant letters</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {clause.letters.map((l, i) => {
             const hit = matched && l === finalConsonant;
             return (
               <span
                 key={`${l}-${i}`}
-                className={`text-[24px] leading-none ${hit ? "rounded-lg bg-[#B6E08A] dark:bg-[#3A6A2A] px-2 py-1 font-black text-[#2E6A22] dark:text-[#CFF0A8]" : "text-[#2D3748] dark:text-[#E8F0F8]"}`}
+                className={`text-[27px] leading-none ${hit ? "rounded-lg bg-[#B6E08A] dark:bg-[#3A6A2A] px-2.5 py-1 font-black text-[#2E6A22] dark:text-[#CFF0A8]" : "text-[#2D3748] dark:text-[#E8F0F8]"}`}
                 style={nunito}
               >
                 {l}
@@ -315,9 +315,9 @@ function ClauseRow({ clause, matched, finalConsonant }) {
 
 function LegendDot({ color, label }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="w-4 h-4 rounded-full" style={{ background: color }} aria-hidden="true" />
-      <span className="text-[15px] font-extrabold" style={{ ...nunito, color }}>{label}</span>
+    <span className="inline-flex items-center gap-2">
+      <span className="w-4.5 h-4.5 rounded-full" style={{ background: color }} aria-hidden="true" />
+      <span className="text-[16px] font-extrabold" style={{ ...nunito, color }}>{label}</span>
     </span>
   );
 }
@@ -326,25 +326,25 @@ function LegendDot({ color, label }) {
 function MasteryBadge({ level }) {
   if (level === "mastered") {
     return (
-      <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8FD46A] to-[#4E9A46] px-4 py-2 shadow-sm">
-        <span className="text-[15px]" aria-hidden="true">🏆</span>
-        <span className="text-[15px] font-black italic text-white" style={nunito}>Mastered</span>
+      <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8FD46A] to-[#4E9A46] px-5 py-2.5 shadow-sm">
+        <span className="text-[16px]" aria-hidden="true">🏆</span>
+        <span className="text-[16px] font-black italic text-white" style={nunito}>Mastered</span>
       </span>
     );
   }
   if (level === "learning") {
     return (
-      <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#7EC8E3] to-[#5B9FD6] px-4 py-2 shadow-sm">
-        <span className="text-[15px]" aria-hidden="true">🌱</span>
-        <span className="text-[15px] font-black italic text-white" style={nunito}>Learning</span>
+      <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#7EC8E3] to-[#5B9FD6] px-5 py-2.5 shadow-sm">
+        <span className="text-[16px]" aria-hidden="true">🌱</span>
+        <span className="text-[16px] font-black italic text-white" style={nunito}>Learning</span>
       </span>
     );
   }
   // sunsetted
   return (
-    <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F7CE86] to-[#F2A961] px-4 py-2 shadow-sm">
-      <SunsetIcon className="w-6 h-5" />
-      <span className="text-[15px] font-black italic text-[#B8532E]" style={nunito}>Sunsetted</span>
+    <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F7CE86] to-[#F2A961] px-5 py-2.5 shadow-sm">
+      <SunsetIcon className="w-7 h-6" />
+      <span className="text-[16px] font-black italic text-[#B8532E]" style={nunito}>Sunsetted</span>
     </span>
   );
 }
