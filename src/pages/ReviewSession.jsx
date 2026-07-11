@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
+import DictionaryPage, { DICTIONARY } from "./DictionaryPage.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -57,12 +58,17 @@ const normalize = (s) => s.trim().toLowerCase().replace(/[.!?]+$/, "");
 export default function ReviewSession({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
   const { user } = useAuth();
   const [index, setIndex] = useState(0);
+  const [dictId, setDictId] = useState(null);
   const word = WORDS[index];
   const isLast = index === WORDS.length - 1;
 
+  // Clicking a valid word-composition tile opens its dictionary subpage. The review is
+  // hidden (not unmounted) while it's open so the answered/revealed state is preserved
+  // when its Back returns here.
   return (
+    <>
     <div
-      className="relative min-h-screen overflow-hidden bg-white dark:bg-[#0A1424] transition-colors duration-300"
+      className={`relative min-h-screen overflow-hidden bg-white dark:bg-[#0A1424] transition-colors duration-300 ${dictId ? "hidden" : ""}`}
       style={quicksand}
     >
       {/* ── top bar ── */}
@@ -89,12 +95,15 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
       </header>
 
       {/* key on word id → all answer/reveal/customization state resets on Next */}
-      <ReviewCard key={word.id} word={word} onOpenWord={onOpenWord} isLast={isLast} onNext={() => setIndex((i) => (i + 1) % WORDS.length)} />
+      <ReviewCard key={word.id} word={word} onOpenWord={onOpenWord} onOpenComposition={setDictId} isLast={isLast} onNext={() => setIndex((i) => (i + 1) % WORDS.length)} />
     </div>
+
+    {dictId && <DictionaryPage entryId={dictId} onBack={() => setDictId(null)} />}
+    </>
   );
 }
 
-function ReviewCard({ word, onOpenWord, isLast, onNext }) {
+function ReviewCard({ word, onOpenWord, onOpenComposition, isLast, onNext }) {
   const [value, setValue] = useState("");
   const [answered, setAnswered] = useState(false);
   const [correct, setCorrect] = useState(false);
@@ -189,7 +198,7 @@ function ReviewCard({ word, onOpenWord, isLast, onNext }) {
         {answered && (
           <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-10 mt-10" style={{ animation: "mmm-rise 0.5s 0.1s ease both" }}>
             <MeaningColumn word={word} onOpenWord={onOpenWord} />
-            <SideColumn word={word} onOpenWord={onOpenWord} />
+            <SideColumn word={word} onOpenWord={onOpenWord} onOpenComposition={onOpenComposition} />
           </div>
         )}
 
@@ -327,7 +336,7 @@ function Row({ label, children }) {
 }
 
 /* ─────────────────────────── right column ─────────────────────────── */
-function SideColumn({ word, onOpenWord }) {
+function SideColumn({ word, onOpenWord, onOpenComposition }) {
   const [dicts, setDicts] = useState(word.dictionaries);
   const [managing, setManaging] = useState(false);
   const [newDict, setNewDict] = useState("");
@@ -451,17 +460,26 @@ function SideColumn({ word, onOpenWord }) {
         <div>
           <h3 className="m-0 mb-3 text-[20px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Word composition</h3>
           <div className="flex flex-wrap gap-3">
-            {word.composition.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => onOpenWord(c.id)}
-                title={`Open “${c.thai}” in a dictionary`}
-                className="flex flex-col items-center gap-1.5 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-4 cursor-pointer hover:-translate-y-1 hover:shadow-[0_8px_20px_rgba(0,0,0,0.1)] hover:border-[#7BC74D] transition-all duration-200"
-              >
-                <span className="text-[26px] font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>{c.thai}</span>
-                <span className="text-[13px] font-bold text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{c.en}</span>
-              </button>
-            ))}
+            {word.composition.map((c) => {
+              // Only parts with a dictionary entry are "valid" and open the dictionary subpage.
+              const valid = !!DICTIONARY[c.id];
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => valid && onOpenComposition(c.id)}
+                  disabled={!valid}
+                  title={valid ? `Open “${c.thai}” in the dictionary` : `No dictionary entry for “${c.thai}” yet`}
+                  className={`flex flex-col items-center gap-1.5 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-4 transition-all duration-200 ${
+                    valid
+                      ? "cursor-pointer hover:-translate-y-1 hover:shadow-[0_8px_20px_rgba(0,0,0,0.1)] hover:border-[#7BC74D]"
+                      : "opacity-50 cursor-not-allowed"
+                  }`}
+                >
+                  <span className="text-[26px] font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>{c.thai}</span>
+                  <span className="text-[13px] font-bold text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{c.en}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

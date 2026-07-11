@@ -1,0 +1,377 @@
+import { useState } from "react";
+import { useAuth } from "../context/AuthContext.jsx";
+
+const nunito = { fontFamily: "'Nunito',sans-serif" };
+const quicksand = { fontFamily: "'Quicksand',sans-serif" };
+
+// Solid tag colors mirroring each cluster's accent on the Clusters page, so a word's
+// cluster membership reads the same colour here as it does there.
+const CLUSTER_COLORS = {
+  school:  "#4E9A46",
+  work:    "#C43E5E",
+  general: "#7E57C2",
+  travel:  "#2E9E97",
+  food:    "#8A94A8",
+  family:  "#8A94A8",
+};
+
+// The eight Thai final-consonant classes (มาตราตัวสะกด). "Dead" syllables (คำตาย) end in a
+// stop sound (k/p/t); "alive" syllables (คำเป็น) end in a sonorant (ng/n/m/y/w). A word is
+// matched to the single class whose letters contain its final consonant (ตัวสะกด).
+const CLAUSES = [
+  { id: "kok",  label: "กก",   alive: false, letters: ["ก", "ข", "ค", "ฆ"] },
+  { id: "kop",  label: "กบ",   alive: false, letters: ["บ", "ป", "พ", "ฟ", "ภ"] },
+  { id: "kon",  label: "กน",   alive: true,  letters: ["น", "ญ", "ณ", "ร", "ล", "ฬ"] },
+  { id: "kot",  label: "กด",   alive: false, letters: ["ด", "จ", "ช", "ซ", "ฎ", "ฏ", "ฐ", "ฑ", "ฒ", "ต", "ถ", "ท", "ธ", "ศ", "ษ", "ส"] },
+  { id: "kong", label: "กง",   alive: true,  letters: ["ง"] },
+  { id: "kom",  label: "กม",   alive: true,  letters: ["ม"] },
+  { id: "koei", label: "เกย",  alive: true,  letters: ["ย"] },
+  { id: "koew", label: "เกอว", alive: true,  letters: ["ว"] },
+];
+
+// ── placeholder dictionary (replace with API fetch keyed by word id) ──
+// e.g. useEffect(() => { fetch(`/api/dictionary/${id}`).then(r => r.json()).then(setEntry) }, [id])
+// finalConsonant is the word's ตัวสะกด, or null for an open syllable (no final consonant).
+export const DICTIONARY = {
+  yen: {
+    id: "yen",
+    thai: "เย็น",
+    en: "cool / cold",
+    roman: "yen",
+    mastery: "sunsetted",
+    definition: "cold",
+    clusterTags: [
+      { cluster: "general", label: "General" },
+      { cluster: "travel",  label: "Travel" },
+    ],
+    typeTags: ["Adjective", "Common Use"],
+    thaiAlt: [{ thai: "หนาว" }],
+    engAlt: "chilly, cool",
+    userSyns: ["chilled"],
+    explanation: "Describes a low temperature — of weather, an object, or a drink. “น้ำเย็น” is cold water, and a fridge is literally a “ตู้เย็น” (cold cabinet).",
+    finalConsonant: "น",
+  },
+  tu: {
+    id: "tu",
+    thai: "ตู้",
+    en: "cabinet / cupboard",
+    roman: "dtûu",
+    mastery: "learning",
+    definition: "cabinet",
+    clusterTags: [
+      { cluster: "work",   label: "Work" },
+      { cluster: "school", label: "School" },
+    ],
+    typeTags: ["Noun"],
+    thaiAlt: [{ thai: "ตู้เก็บของ" }],
+    engAlt: "cupboard, locker",
+    userSyns: [],
+    explanation: "A boxy piece of furniture with doors or drawers for storing things. Combined with เย็น (cold) it forms “ตู้เย็น”, a fridge.",
+    finalConsonant: null,
+  },
+};
+
+export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => console.log(`→ dictionary: ${t}`) }) {
+  const { user } = useAuth();
+  const word = DICTIONARY[entryId];
+
+  if (!word) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-white dark:bg-[#0A1424]" style={quicksand}>
+        <p className="text-[#7A8696] dark:text-[#8AA6C4]">No dictionary entry for “{entryId}”.</p>
+        <button onClick={onBack} className="rounded-full bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-6 py-2.5 text-[14px] font-bold border-none cursor-pointer" style={nunito}>Back</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-white dark:bg-[#0A1424] transition-colors duration-300" style={quicksand}>
+      {/* ── top bar ── */}
+      <header className="relative z-10 flex items-center justify-between px-6 lg:px-10 py-4">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer text-[15px] font-extrabold text-[#2D3748] dark:text-[#E8F0F8] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
+          style={nunito}
+        >
+          <span aria-hidden="true" className="text-[20px] leading-none">‹</span> Back
+        </button>
+        <h1 className="m-0 text-[19px] text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>
+          Vocabulary <span className="font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>Dictionary</span>
+        </h1>
+        <div className="w-11 h-11 rounded-full overflow-hidden border-2 border-[#E2E8F0] dark:border-[#243A56] bg-linear-to-br from-[#7BC74D] to-[#A8E06C] flex items-center justify-center text-white text-[17px] font-black shrink-0" style={nunito}>
+          {user?.name?.[0]?.toUpperCase() || "U"}
+        </div>
+      </header>
+
+      <div className="relative z-10 mx-auto max-w-[1300px] px-6 lg:px-10 pt-4 pb-16 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14">
+        <MeaningColumn word={word} onOpenWord={onOpenWord} />
+        <ClauseColumn word={word} />
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────── left column: Meaning ─────────────────────────── */
+function MeaningColumn({ word, onOpenWord }) {
+  const [userSyns, setUserSyns] = useState(word.userSyns);
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  const addSyn = (e) => {
+    e.preventDefault();
+    const v = draft.trim();
+    if (v) setUserSyns((s) => [...s, v]);
+    setDraft("");
+    setAdding(false);
+  };
+
+  return (
+    <section>
+      {/* word header: pill + english + pronunciation + mastery */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 mb-7">
+        <span className="rounded-2xl bg-[#4FB06A] px-5 py-2.5 text-[28px] font-black text-white leading-none shadow-[0_3px_10px_rgba(79,176,106,0.4)]" style={nunito}>
+          {word.thai}
+        </span>
+        <span className="text-[28px] font-medium text-[#8A94A0] dark:text-[#8AA6C4] leading-none" style={quicksand}>
+          {word.en}
+        </span>
+        <button
+          aria-label="Play pronunciation"
+          title="Play pronunciation"
+          className="flex items-center justify-center w-10 h-10 rounded-full bg-[#F0F3F6] dark:bg-white/10 text-[#5A6A70] dark:text-[#A8BCA0] border-none cursor-pointer hover:bg-[#E2E8F0] transition-colors shrink-0"
+        >
+          <SpeakerIcon className="w-5 h-5" />
+        </button>
+        <span className="sm:ml-auto">
+          <MasteryBadge level={word.mastery} />
+        </span>
+      </div>
+
+      <h2 className="m-0 pb-2 text-[26px] font-black text-[#1A202C] dark:text-[#F0F6FC] border-b-2 border-[#EDEFF2] dark:border-[#1E3050]" style={nunito}>
+        Meaning
+      </h2>
+
+      <div className="mt-5 flex flex-col gap-5">
+        <Row label="Definition">
+          <span className="text-[18px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.definition}</span>
+        </Row>
+
+        {/* category tags — cluster-coloured first, then grey grammatical tags */}
+        <div className="flex flex-wrap gap-2.5">
+          {word.clusterTags.map((t) => (
+            <span
+              key={t.label}
+              className="rounded-full px-4 py-1.5 text-[14px] font-bold text-white shadow-sm"
+              style={{ ...quicksand, background: CLUSTER_COLORS[t.cluster] || "#8A94A8" }}
+            >
+              {t.label}
+            </span>
+          ))}
+          {word.typeTags.map((t) => (
+            <span key={t} className="rounded-full bg-[#8A94A8] dark:bg-white/10 px-4 py-1.5 text-[14px] font-bold text-white dark:text-[#D6E2F0]" style={quicksand}>
+              {t}
+            </span>
+          ))}
+        </div>
+
+        <Row label="Thai Alternative">
+          <span className="flex flex-wrap gap-x-2 gap-y-1 items-baseline">
+            {word.thaiAlt.map((a) => (
+              <button
+                key={a.thai}
+                onClick={() => onOpenWord(a.thai)}
+                title={`Open “${a.thai}” in a dictionary`}
+                className="bg-transparent border-none cursor-pointer p-0 text-[17px] font-bold text-[#3E7A2E] dark:text-[#A8E06C] underline decoration-dotted decoration-1 underline-offset-4 hover:decoration-solid"
+                style={quicksand}
+              >
+                {a.thai}
+              </button>
+            ))}
+            <span className="text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+              (tap to open in a dictionary)
+            </span>
+          </span>
+        </Row>
+
+        <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
+          <Row label="Alternative">
+            <span className="text-[16px] text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.engAlt}</span>
+          </Row>
+          <Row label="User Synonyms">
+            <div className="flex flex-wrap items-center gap-2">
+              {userSyns.map((s) => (
+                <span key={s} className="inline-flex items-center gap-1.5 rounded-full bg-[#EDEFF2] dark:bg-white/10 pl-3 pr-2 py-1 text-[14px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
+                  {s}
+                  <button
+                    onClick={() => setUserSyns((arr) => arr.filter((x) => x !== s))}
+                    aria-label={`Remove ${s}`}
+                    className="flex items-center justify-center w-4 h-4 rounded-full bg-black/10 dark:bg-white/20 text-[#5A6A70] dark:text-[#C4D2E0] border-none cursor-pointer hover:bg-[#D9534F] hover:text-white transition-colors text-[11px] leading-none"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              {adding ? (
+                <form onSubmit={addSyn} className="inline-flex">
+                  <input
+                    autoFocus
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onBlur={addSyn}
+                    placeholder="synonym…"
+                    className="w-28 rounded-full bg-white dark:bg-[#0F1E35] border border-[#B9D98A] dark:border-[#3A5A2A] outline-none px-3 py-1 text-[14px] text-[#2D3748] dark:text-[#E8F0F8]"
+                    style={quicksand}
+                  />
+                </form>
+              ) : (
+                <button
+                  onClick={() => setAdding(true)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#4A5568] dark:bg-[#243A56] px-3 py-1 text-[13px] font-bold text-white border-none cursor-pointer hover:bg-[#2D3748] transition-colors"
+                  style={quicksand}
+                >
+                  + Synonyms
+                </button>
+              )}
+            </div>
+          </Row>
+        </div>
+
+        <div>
+          <h3 className="m-0 mb-1.5 text-[17px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Explanation</h3>
+          <p className="m-0 text-[16px] leading-relaxed text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.explanation}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Row({ label, children }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <span className="text-[16px] font-black italic text-[#1A202C] dark:text-[#F0F6FC] shrink-0" style={nunito}>{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/* ─────────────────────────── right column: Clause ─────────────────────────── */
+function ClauseColumn({ word }) {
+  const matchId = CLAUSES.find((c) => word.finalConsonant && c.letters.includes(word.finalConsonant))?.id;
+
+  return (
+    <section>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2 border-b-2 border-[#EDEFF2] dark:border-[#1E3050]">
+        <h2 className="m-0 text-[26px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Clause</h2>
+        <span className="flex items-center gap-4">
+          <LegendDot color="#9CCB6B" label="Alive" />
+          <LegendDot color="#F0A860" label="Dead" />
+        </span>
+      </div>
+
+      {!word.finalConsonant && (
+        <p className="mt-4 text-[14px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+          Open syllable — this word has no final consonant, so it isn’t in any class.
+        </p>
+      )}
+
+      <div className="mt-5 flex flex-col gap-4">
+        {CLAUSES.map((c) => (
+          <ClauseRow key={c.id} clause={c} matched={c.id === matchId} finalConsonant={word.finalConsonant} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ClauseRow({ clause, matched, finalConsonant }) {
+  return (
+    <div className={`flex items-start gap-4 rounded-2xl px-2 py-1.5 transition-colors ${matched ? "bg-[#EBF7DC] dark:bg-[#16260E]" : ""}`}>
+      <span
+        className="flex items-center justify-center w-11 h-11 shrink-0 rounded-full text-white text-[13px] font-black shadow-sm"
+        style={{ ...nunito, background: clause.alive ? "#9CCB6B" : "#F0A860" }}
+      >
+        {clause.label}
+      </span>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 pt-1.5">
+        <span className="text-[16px] text-[#3A4658] dark:text-[#C4D2E0]" style={quicksand}>Consonant letters</span>
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          {clause.letters.map((l, i) => {
+            const hit = matched && l === finalConsonant;
+            return (
+              <span
+                key={`${l}-${i}`}
+                className={`text-[24px] leading-none ${hit ? "rounded-lg bg-[#B6E08A] dark:bg-[#3A6A2A] px-2 py-1 font-black text-[#2E6A22] dark:text-[#CFF0A8]" : "text-[#2D3748] dark:text-[#E8F0F8]"}`}
+                style={nunito}
+              >
+                {l}
+              </span>
+            );
+          })}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function LegendDot({ color, label }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="w-4 h-4 rounded-full" style={{ background: color }} aria-hidden="true" />
+      <span className="text-[15px] font-extrabold" style={{ ...nunito, color }}>{label}</span>
+    </span>
+  );
+}
+
+/* ─────────────────────────── mastery badge ─────────────────────────── */
+function MasteryBadge({ level }) {
+  if (level === "mastered") {
+    return (
+      <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8FD46A] to-[#4E9A46] px-4 py-2 shadow-sm">
+        <span className="text-[15px]" aria-hidden="true">🏆</span>
+        <span className="text-[15px] font-black italic text-white" style={nunito}>Mastered</span>
+      </span>
+    );
+  }
+  if (level === "learning") {
+    return (
+      <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#7EC8E3] to-[#5B9FD6] px-4 py-2 shadow-sm">
+        <span className="text-[15px]" aria-hidden="true">🌱</span>
+        <span className="text-[15px] font-black italic text-white" style={nunito}>Learning</span>
+      </span>
+    );
+  }
+  // sunsetted
+  return (
+    <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F7CE86] to-[#F2A961] px-4 py-2 shadow-sm">
+      <SunsetIcon className="w-6 h-5" />
+      <span className="text-[15px] font-black italic text-[#B8532E]" style={nunito}>Sunsetted</span>
+    </span>
+  );
+}
+
+/* ─────────────────────────── icons ─────────────────────────── */
+function SpeakerIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" />
+      <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SunsetIcon({ className }) {
+  return (
+    <svg viewBox="0 0 28 22" className={className}>
+      <defs>
+        <linearGradient id="mmm-sunset" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#FBE08A" />
+          <stop offset="100%" stopColor="#F0913F" />
+        </linearGradient>
+      </defs>
+      <circle cx="14" cy="12" r="7.5" fill="url(#mmm-sunset)" />
+      <line x1="3"  y1="15" x2="25" y2="15" stroke="#D97B34" strokeWidth="1.6" strokeLinecap="round" />
+      <line x1="6"  y1="18.5" x2="22" y2="18.5" stroke="#D97B34" strokeWidth="1.6" strokeLinecap="round" />
+      <line x1="9"  y1="21.5" x2="19" y2="21.5" stroke="#D97B34" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
