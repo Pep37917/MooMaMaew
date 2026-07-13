@@ -50,6 +50,11 @@ export const DICTIONARY = {
     userSyns: ["chilled"],
     explanation: "Describes a low temperature — of weather, an object, or a drink. “น้ำเย็น” is cold water, and a fridge is literally a “ตู้เย็น” (cold cabinet).",
     finalConsonant: "น",
+    examples: [
+      { thai: "วันนี้อากาศเย็นมาก",         en: "The weather is very cold today" },
+      { thai: "ขอน้ำเย็นแก้วนึงครับ",       en: "Can I get a glass of cold water, please" },
+      { thai: "ห้องนี้แอร์เย็นเกินไป",       en: "The AC in this room is too cold" },
+    ],
   },
   tu: {
     id: "tu",
@@ -68,6 +73,11 @@ export const DICTIONARY = {
     userSyns: [],
     explanation: "A boxy piece of furniture with doors or drawers for storing things. Combined with เย็น (cold) it forms “ตู้เย็น”, a fridge.",
     finalConsonant: null,
+    examples: [
+      { thai: "ช่วยเก็บจานเข้าตู้ด้วย",       en: "Please put the plates back in the cabinet" },
+      { thai: "กุญแจตู้อยู่ไหน",             en: "Where's the key to the cabinet" },
+      { thai: "ตู้ใบนี้ใหญ่เกินไปสำหรับห้อง", en: "This cabinet is too big for the room" },
+    ],
   },
 };
 
@@ -240,6 +250,23 @@ function MeaningColumn({ word, onOpenWord }) {
           <h3 className="m-0 mb-2 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Explanation</h3>
           <p className="m-0 text-[17px] leading-relaxed text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.explanation}</p>
         </div>
+
+        {word.examples?.length > 0 && (
+          <div>
+            <h3 className="m-0 mb-3 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Example Sentences</h3>
+            <div className="flex flex-col gap-3">
+              {word.examples.map((ex, i) => (
+                <div
+                  key={i}
+                  className="rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-3.5"
+                >
+                  <p className="m-0 text-[17px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{ex.thai}</p>
+                  <p className="m-0 mt-1 text-[15px] italic text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{ex.en}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
