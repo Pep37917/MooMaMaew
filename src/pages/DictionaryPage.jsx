@@ -55,6 +55,14 @@ export const DICTIONARY = {
       { thai: "ขอน้ำเย็นแก้วนึงครับ",       en: "Can I get a glass of cold water, please" },
       { thai: "ห้องนี้แอร์เย็นเกินไป",       en: "The AC in this room is too cold" },
     ],
+    // 5 words built from this one — picked at random each day (placeholder: static for now).
+    compositions: [
+      { thai: "ตู้เย็น",   en: "Fridge" },
+      { thai: "น้ำเย็น",   en: "Cold water" },
+      { thai: "ห้องเย็น",  en: "Cold room" },
+      { thai: "ใจเย็น",    en: "Calm, cool-hearted" },
+      { thai: "อากาศเย็น", en: "Cool weather" },
+    ],
     stats: { meaningCorrect: 82, altReviewCorrect: 64 },
   },
   tu: {
@@ -78,6 +86,14 @@ export const DICTIONARY = {
       { thai: "ช่วยเก็บจานเข้าตู้ด้วย",       en: "Please put the plates back in the cabinet" },
       { thai: "กุญแจตู้อยู่ไหน",             en: "Where's the key to the cabinet" },
       { thai: "ตู้ใบนี้ใหญ่เกินไปสำหรับห้อง", en: "This cabinet is too big for the room" },
+    ],
+    // 5 words built from this one — picked at random each day (placeholder: static for now).
+    compositions: [
+      { thai: "ตู้เย็น",     en: "Fridge" },
+      { thai: "ตู้เสื้อผ้า", en: "Wardrobe" },
+      { thai: "ตู้เอกสาร",   en: "Filing cabinet" },
+      { thai: "ตู้นิรภัย",   en: "Safe, vault" },
+      { thai: "ตู้ไปรษณีย์", en: "Mailbox" },
     ],
     stats: { meaningCorrect: 55, altReviewCorrect: 40 },
   },
@@ -335,6 +351,26 @@ function MeaningColumn({ word, onOpenWord }) {
                 >
                   <p className="m-0 text-[17px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{ex.thai}</p>
                   <p className="m-0 mt-1 text-[15px] italic text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{ex.en}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {word.compositions?.length > 0 && (
+          <div>
+            <div className="flex items-baseline gap-2.5 mb-3">
+              <h3 className="m-0 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Word Compositions</h3>
+              <span className="text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>(refreshes daily)</span>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {word.compositions.map((c, i) => (
+                <div
+                  key={i}
+                  className="flex flex-col items-center gap-1 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-3.5"
+                >
+                  <span className="text-[20px] font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>{c.thai}</span>
+                  <span className="text-[13px] font-bold text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{c.en}</span>
                 </div>
               ))}
             </div>
