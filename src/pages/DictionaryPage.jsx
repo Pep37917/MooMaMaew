@@ -55,6 +55,7 @@ export const DICTIONARY = {
       { thai: "ขอน้ำเย็นแก้วนึงครับ",       en: "Can I get a glass of cold water, please" },
       { thai: "ห้องนี้แอร์เย็นเกินไป",       en: "The AC in this room is too cold" },
     ],
+    stats: { meaningCorrect: 82, altReviewCorrect: 64 },
   },
   tu: {
     id: "tu",
@@ -78,6 +79,7 @@ export const DICTIONARY = {
       { thai: "กุญแจตู้อยู่ไหน",             en: "Where's the key to the cabinet" },
       { thai: "ตู้ใบนี้ใหญ่เกินไปสำหรับห้อง", en: "This cabinet is too big for the room" },
     ],
+    stats: { meaningCorrect: 55, altReviewCorrect: 40 },
   },
 };
 
@@ -113,9 +115,84 @@ export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => co
         </div>
       </header>
 
-      <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 pt-8 lg:pt-14 pb-20 grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16">
-        <MeaningColumn word={word} onOpenWord={onOpenWord} />
-        <ClauseColumn word={word} />
+      <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 pt-8 lg:pt-14 pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16">
+          <MeaningColumn word={word} onOpenWord={onOpenWord} />
+          <ClauseColumn word={word} />
+        </div>
+
+        {/* ── progress bars — span the full width beneath both sections ── */}
+        <div className="mt-14 grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <StatBar
+            icon="🧠"
+            label="Meaning Correct"
+            pct={word.stats.meaningCorrect}
+            from="#8FD46A"
+            to="#4E9A46"
+            delay={0}
+          />
+          <StatBar
+            icon="✍️"
+            label="Correct Usage for Alternative Review"
+            pct={word.stats.altReviewCorrect}
+            from="#7EC8E3"
+            to="#3E7EC9"
+            delay={0.15}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────── progress bars ─────────────────────────── */
+function StatBar({ icon, label, pct, from, to, delay = 0 }) {
+  return (
+    <div
+      className="relative overflow-hidden rounded-3xl bg-[#F7F9FA] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-6 py-6 sm:px-7"
+      style={{ animation: "mmm-rise 0.5s ease both", animationDelay: `${delay}s` }}
+    >
+      {/* soft ambient glow behind the badge, tinted to the bar's own gradient */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-8 -left-8 w-28 h-28 rounded-full blur-2xl opacity-30"
+        style={{ background: to }}
+      />
+
+      <div className="relative flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <span
+            className="flex items-center justify-center w-11 h-11 shrink-0 rounded-2xl text-[20px] shadow-sm"
+            style={{ backgroundImage: `linear-gradient(160deg, ${from}, ${to})` }}
+          >
+            {icon}
+          </span>
+          <span className="text-[17px] sm:text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC] leading-tight" style={nunito}>
+            {label}
+          </span>
+        </div>
+        <span className="shrink-0 text-[28px] font-black leading-none" style={{ ...nunito, color: to }}>
+          {pct}<span className="text-[16px] font-extrabold">%</span>
+        </span>
+      </div>
+
+      <div className="relative h-4 rounded-full bg-[#E2E8ED] dark:bg-white/10 overflow-hidden">
+        <div
+          className="relative h-full rounded-full overflow-hidden transition-[width] duration-[900ms] ease-out"
+          style={{ width: `${pct}%`, backgroundImage: `linear-gradient(to right, ${from}, ${to})` }}
+        >
+          <span
+            className="absolute inset-y-0 left-0 w-1/3 bg-linear-to-r from-transparent via-white/70 to-transparent"
+            style={{ animation: "bar-shine 2.2s ease-out infinite", animationDelay: `${0.6 + delay}s` }}
+            aria-hidden="true"
+          />
+        </div>
+        {/* glowing knob marking the current position on the track */}
+        <span
+          className="absolute top-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_0_3px_rgba(0,0,0,0.06)] -translate-y-1/2 transition-[left] duration-[900ms] ease-out"
+          style={{ left: `calc(${pct}% - 7px)`, boxShadow: `0 0 10px 2px ${to}66` }}
+          aria-hidden="true"
+        />
       </div>
     </div>
   );
