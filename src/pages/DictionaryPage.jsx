@@ -121,8 +121,10 @@ export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => co
           <ClauseColumn word={word} />
         </div>
 
-        {/* ── progress bars — span the full width beneath both sections ── */}
-        <div className="mt-14 grid grid-cols-1 sm:grid-cols-2 gap-6">
+        {/* ── progress bars — span the full width beneath both sections. Stay stacked
+             until `lg` so labels like "Correct Usage for Alternative Review" have
+             room to breathe instead of being squeezed into a half-width column. ── */}
+        <div className="mt-14 grid grid-cols-1 lg:grid-cols-2 gap-6">
           <StatBar
             icon="🧠"
             label="Meaning Correct"
