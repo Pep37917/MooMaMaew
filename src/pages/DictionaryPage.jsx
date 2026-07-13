@@ -15,6 +15,16 @@ const CLUSTER_COLORS = {
   family:  "#8A94A8",
 };
 
+// Pastel tint cycle for the word-composition tiles — same palette as the Lessons
+// panel's cluster badges, so a bit of color variety reads consistent app-wide.
+const COMPOSITION_TINTS = [
+  { bg: "#FCEAD1", dark: "#3A2C14" },
+  { bg: "#DCEAFB", dark: "#152A3A" },
+  { bg: "#FBE0E8", dark: "#341A22" },
+  { bg: "#E1F3E2", dark: "#16301A" },
+  { bg: "#F1E3FA", dark: "#2A1A38" },
+];
+
 // The eight Thai final-consonant classes (มาตราตัวสะกด). "Dead" syllables (คำตาย) end in a
 // stop sound (k/p/t); "alive" syllables (คำเป็น) end in a sonorant (ng/n/m/y/w). A word is
 // matched to the single class whose letters contain its final consonant (ตัวสะกด).
@@ -57,11 +67,11 @@ export const DICTIONARY = {
     ],
     // 5 words built from this one — picked at random each day (placeholder: static for now).
     compositions: [
-      { thai: "ตู้เย็น",   en: "Fridge" },
-      { thai: "น้ำเย็น",   en: "Cold water" },
-      { thai: "ห้องเย็น",  en: "Cold room" },
-      { thai: "ใจเย็น",    en: "Calm, cool-hearted" },
-      { thai: "อากาศเย็น", en: "Cool weather" },
+      { id: "tuyen",    thai: "ตู้เย็น",   en: "Fridge" },
+      { id: "namyen",   thai: "น้ำเย็น",   en: "Cold water" },
+      { id: "hongyen",  thai: "ห้องเย็น",  en: "Cold room" },
+      { id: "jaiyen",   thai: "ใจเย็น",    en: "Calm, cool-hearted" },
+      { id: "akatyen",  thai: "อากาศเย็น", en: "Cool weather" },
     ],
     stats: { meaningCorrect: 82, altReviewCorrect: 64 },
   },
@@ -89,25 +99,67 @@ export const DICTIONARY = {
     ],
     // 5 words built from this one — picked at random each day (placeholder: static for now).
     compositions: [
-      { thai: "ตู้เย็น",     en: "Fridge" },
-      { thai: "ตู้เสื้อผ้า", en: "Wardrobe" },
-      { thai: "ตู้เอกสาร",   en: "Filing cabinet" },
-      { thai: "ตู้นิรภัย",   en: "Safe, vault" },
-      { thai: "ตู้ไปรษณีย์", en: "Mailbox" },
+      { id: "tuyen",       thai: "ตู้เย็น",     en: "Fridge" },
+      { id: "tuseuapha",   thai: "ตู้เสื้อผ้า", en: "Wardrobe" },
+      { id: "tueakasan",   thai: "ตู้เอกสาร",   en: "Filing cabinet" },
+      { id: "tunirapai",   thai: "ตู้นิรภัย",   en: "Safe, vault" },
+      { id: "tupraisanee", thai: "ตู้ไปรษณีย์", en: "Mailbox" },
     ],
     stats: { meaningCorrect: 55, altReviewCorrect: 40 },
+  },
+  tuyen: {
+    id: "tuyen",
+    thai: "ตู้เย็น",
+    en: "fridge, refrigerator",
+    roman: "dtûu-yen",
+    mastery: "learning",
+    definition: "fridge",
+    clusterTags: [
+      { cluster: "general", label: "General" },
+    ],
+    typeTags: ["Noun", "Common Use"],
+    thaiAlt: [{ thai: "ตู้แช่" }],
+    engAlt: "refrigerator, icebox",
+    userSyns: ["cooler"],
+    explanation: "Built from ตู้ (cabinet) + เย็น (cold) — literally a “cold cabinet”, and the everyday word for the kitchen appliance that keeps food cool.",
+    finalConsonant: "น",
+    examples: [
+      { thai: "ฉันหาไอศกรีมในตู้เย็นไม่เจอ", en: "I couldn't find the ice cream in the fridge" },
+      { thai: "ตู้เย็นเสียตั้งแต่เมื่อวาน",   en: "The fridge has been broken since yesterday" },
+      { thai: "ช่วยปิดตู้เย็นด้วย",           en: "Please close the fridge" },
+    ],
+    compositions: [],
+    stats: { meaningCorrect: 0, altReviewCorrect: 0 },
   },
 };
 
 export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => console.log(`→ dictionary: ${t}`) }) {
   const { user } = useAuth();
-  const word = DICTIONARY[entryId];
+  // Internal navigation stack — clicking a word-composition tile pushes the current
+  // id and switches to the tapped word's own entry; Back pops the stack, and only
+  // calls the parent's onBack once there's nowhere left to go internally.
+  const [currentId, setCurrentId] = useState(entryId);
+  const [history, setHistory] = useState([]);
+  const word = DICTIONARY[currentId];
+
+  const goToWord = (id) => {
+    setHistory((h) => [...h, currentId]);
+    setCurrentId(id);
+  };
+  const goBack = () => {
+    if (history.length === 0) {
+      onBack();
+      return;
+    }
+    setCurrentId(history[history.length - 1]);
+    setHistory((h) => h.slice(0, -1));
+  };
 
   if (!word) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-white dark:bg-[#0A1424]" style={quicksand}>
-        <p className="text-[#7A8696] dark:text-[#8AA6C4]">No dictionary entry for “{entryId}”.</p>
-        <button onClick={onBack} className="rounded-full bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-6 py-2.5 text-[14px] font-bold border-none cursor-pointer" style={nunito}>Back</button>
+        <p className="text-[#7A8696] dark:text-[#8AA6C4]">No dictionary entry for “{currentId}”.</p>
+        <button onClick={goBack} className="rounded-full bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-6 py-2.5 text-[14px] font-bold border-none cursor-pointer" style={nunito}>Back</button>
       </div>
     );
   }
@@ -117,7 +169,7 @@ export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => co
       {/* ── top bar ── */}
       <header className="relative z-10 flex items-center justify-between px-6 lg:px-10 py-4">
         <button
-          onClick={onBack}
+          onClick={goBack}
           className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer text-[15px] font-extrabold text-[#2D3748] dark:text-[#E8F0F8] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
           style={nunito}
         >
@@ -133,7 +185,7 @@ export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => co
 
       <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 pt-8 lg:pt-14 pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16">
-          <MeaningColumn word={word} onOpenWord={onOpenWord} />
+          <MeaningColumn key={word.id} word={word} onOpenWord={onOpenWord} onOpenComposition={goToWord} />
           <ClauseColumn word={word} />
         </div>
 
@@ -211,7 +263,7 @@ function StatBar({ icon, label, pct, from, to, delay = 0 }) {
 }
 
 /* ─────────────────────────── left column: Meaning ─────────────────────────── */
-function MeaningColumn({ word, onOpenWord }) {
+function MeaningColumn({ word, onOpenWord, onOpenComposition }) {
   const [userSyns, setUserSyns] = useState(word.userSyns);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
@@ -364,15 +416,28 @@ function MeaningColumn({ word, onOpenWord }) {
               <span className="text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>(refreshes daily)</span>
             </div>
             <div className="flex flex-wrap gap-3">
-              {word.compositions.map((c, i) => (
-                <div
-                  key={i}
-                  className="flex flex-col items-center gap-1 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-3.5"
-                >
-                  <span className="text-[20px] font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>{c.thai}</span>
-                  <span className="text-[13px] font-bold text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{c.en}</span>
-                </div>
-              ))}
+              {word.compositions.map((c, i) => {
+                // Only compositions with their own dictionary entry can be opened.
+                const valid = !!DICTIONARY[c.id];
+                const tint = COMPOSITION_TINTS[i % COMPOSITION_TINTS.length];
+                return (
+                  <button
+                    key={c.id}
+                    onClick={() => valid && onOpenComposition(c.id)}
+                    disabled={!valid}
+                    title={valid ? `Open “${c.thai}” in the dictionary` : `No dictionary entry for “${c.thai}” yet`}
+                    style={valid ? { "--tint-bg": tint.bg, "--tint-dark": tint.dark } : undefined}
+                    className={`flex flex-col items-center gap-1 rounded-2xl border px-5 py-3.5 transition-all duration-200 ${
+                      valid
+                        ? "bg-[var(--tint-bg)] dark:bg-[var(--tint-dark)] border-black/5 dark:border-white/10 cursor-pointer hover:-translate-y-1 hover:shadow-[0_8px_20px_rgba(0,0,0,0.1)]"
+                        : "bg-[#F0F3F6] dark:bg-[#0F1E35] border-[#E2E8F0] dark:border-[#243A56] opacity-50 cursor-not-allowed"
+                    }`}
+                  >
+                    <span className="text-[20px] font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>{c.thai}</span>
+                    <span className="text-[13px] font-bold text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{c.en}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
