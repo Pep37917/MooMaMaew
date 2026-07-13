@@ -13,6 +13,7 @@ import MilestonesCard from "../components/dashboard/MilestonesCard.jsx";
 import ReviewsTotalCard from "../components/dashboard/ReviewsTotalCard.jsx";
 import ClustersPage from "./ClustersPage.jsx";
 import ReviewSession from "./ReviewSession.jsx";
+import VocabularyReadingSession from "./VocabularyReadingSession.jsx";
 
 export default function Dashboard() {
   // ── Sub-navigation (placeholder — swap for a router later) ─────────
@@ -119,7 +120,8 @@ export default function Dashboard() {
   const [reviewsTotal] = useState({ count: 69420, periodLabel: "year", percentile: 0.1 });
 
   // ── Navigation handlers (placeholder — wire to router / tabs later) ──
-  const startLessons     = () => console.log("→ New Lesson Pipeline");
+  const startLessons     = () => setView("reading");
+  const finishReading    = (wordIds) => console.log("→ transfer to daily reviews:", wordIds); // placeholder — future: append to reviews queue via API
   const startReview      = () => setView("review");
   const startAltReview   = () => console.log("→ Alternative Review (Image Sandbox)");
   const goToClustersTab  = () => setView("clusters");
@@ -136,6 +138,9 @@ export default function Dashboard() {
   }
   if (view === "review") {
     return <ReviewSession onBack={() => setView("home")} />;
+  }
+  if (view === "reading") {
+    return <VocabularyReadingSession onBack={() => setView("home")} onFinish={finishReading} />;
   }
 
   return (
