@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import DictionaryPage, { DICTIONARY } from "./DictionaryPage.jsx";
 
@@ -23,36 +23,54 @@ const PROMPTS = [
 ];
 
 // ── Thai Kedmanee keyboard layout ──
-// Each key: n = unshifted character, s = shifted character (shown small, above).
+// Each key: code = physical KeyboardEvent.code, n = unshifted char, s = shifted char.
+// `code` maps physical QWERTY key positions to Kedmanee, so typing on a real keyboard
+// produces Thai even while the OS layout is English — see onKeyDown in SandboxCard.
 const KEY_ROWS = [
   [
-    { n: "_", s: "%" }, { n: "ๅ", s: "+" }, { n: "/", s: "๑" }, { n: "-", s: "๒" },
-    { n: "ภ", s: "๓" }, { n: "ถ", s: "๔" }, { n: "ุ", s: "ู" }, { n: "ึ", s: "฿" },
-    { n: "ค", s: "๕" }, { n: "ต", s: "๖" }, { n: "จ", s: "๗" }, { n: "ข", s: "๘" }, { n: "ช", s: "๙" },
+    { code: "Backquote", n: "_", s: "%" }, { code: "Digit1", n: "ๅ", s: "+" },
+    { code: "Digit2", n: "/", s: "๑" },    { code: "Digit3", n: "-", s: "๒" },
+    { code: "Digit4", n: "ภ", s: "๓" },    { code: "Digit5", n: "ถ", s: "๔" },
+    { code: "Digit6", n: "ุ", s: "ู" },      { code: "Digit7", n: "ึ", s: "฿" },
+    { code: "Digit8", n: "ค", s: "๕" },    { code: "Digit9", n: "ต", s: "๖" },
+    { code: "Digit0", n: "จ", s: "๗" },    { code: "Minus", n: "ข", s: "๘" },
+    { code: "Equal", n: "ช", s: "๙" },
   ],
   [
-    { n: "ๆ", s: "๐" }, { n: "ไ", s: "\"" }, { n: "ำ", s: "ฎ" }, { n: "พ", s: "ฑ" },
-    { n: "ะ", s: "ธ" }, { n: "ั", s: "ํ" }, { n: "ี", s: "๊" }, { n: "ร", s: "ณ" },
-    { n: "น", s: "ฯ" }, { n: "ย", s: "ญ" }, { n: "บ", s: "ฐ" }, { n: "ล", s: "," },
+    { code: "KeyQ", n: "ๆ", s: "๐" },  { code: "KeyW", n: "ไ", s: "\"" },
+    { code: "KeyE", n: "ำ", s: "ฎ" },  { code: "KeyR", n: "พ", s: "ฑ" },
+    { code: "KeyT", n: "ะ", s: "ธ" },  { code: "KeyY", n: "ั", s: "ํ" },
+    { code: "KeyU", n: "ี", s: "๊" },    { code: "KeyI", n: "ร", s: "ณ" },
+    { code: "KeyO", n: "น", s: "ฯ" },  { code: "KeyP", n: "ย", s: "ญ" },
+    { code: "BracketLeft", n: "บ", s: "ฐ" }, { code: "BracketRight", n: "ล", s: "," },
   ],
   [
-    { n: "ฟ", s: "ฤ" }, { n: "ห", s: "ฆ" }, { n: "ก", s: "ฏ" }, { n: "ด", s: "โ" },
-    { n: "เ", s: "ฌ" }, { n: "้", s: "็" }, { n: "่", s: "๋" }, { n: "า", s: "ษ" },
-    { n: "ส", s: "ศ" }, { n: "ว", s: "ซ" }, { n: "ง", s: "." },
+    { code: "KeyA", n: "ฟ", s: "ฤ" }, { code: "KeyS", n: "ห", s: "ฆ" },
+    { code: "KeyD", n: "ก", s: "ฏ" }, { code: "KeyF", n: "ด", s: "โ" },
+    { code: "KeyG", n: "เ", s: "ฌ" }, { code: "KeyH", n: "้", s: "็" },
+    { code: "KeyJ", n: "่", s: "๋" },   { code: "KeyK", n: "า", s: "ษ" },
+    { code: "KeyL", n: "ส", s: "ศ" }, { code: "Semicolon", n: "ว", s: "ซ" },
+    { code: "Quote", n: "ง", s: "." },
   ],
   [
-    { n: "ผ", s: "(" }, { n: "ป", s: ")" }, { n: "แ", s: "ฉ" }, { n: "อ", s: "ฮ" },
-    { n: "ิ", s: "ฺ" }, { n: "ื", s: "์" }, { n: "ท", s: "?" }, { n: "ม", s: "ฒ" },
-    { n: "ใ", s: "ฬ" }, { n: "ฝ", s: "ฦ" },
+    { code: "KeyZ", n: "ผ", s: "(" },  { code: "KeyX", n: "ป", s: ")" },
+    { code: "KeyC", n: "แ", s: "ฉ" },  { code: "KeyV", n: "อ", s: "ฮ" },
+    { code: "KeyB", n: "ิ", s: "ฺ" },    { code: "KeyN", n: "ื", s: "์" },
+    { code: "KeyM", n: "ท", s: "?" },  { code: "Comma", n: "ม", s: "ฒ" },
+    { code: "Period", n: "ใ", s: "ฬ" }, { code: "Slash", n: "ฝ", s: "ฦ" },
   ],
 ];
 
-// Side spacers per row (flex values) — mimic a physical keyboard's stagger.
+// physical-key lookup: KeyboardEvent.code → Kedmanee key
+const CODE_MAP = Object.fromEntries(KEY_ROWS.flat().map((k) => [k.code, k]));
+
+// Side spacers per row (flex values) — row 0's right edge is the backspace key and
+// row 3's edges are the shift keys, so only the middle rows need fillers.
 const ROW_SPACERS = [
-  { l: 0,   r: 1.4 },
+  { l: 0,   r: 0 },
   { l: 0.6, r: 0.8 },
   { l: 0.9, r: 1.1 },
-  { l: 1.5, r: 1.5 },
+  { l: 0,   r: 0 },
 ];
 
 // Combining marks (vowels/tones that attach to a consonant) are rendered alone on
@@ -64,6 +82,7 @@ const keycap = (c) => c;
 export default function AlternativeReviewSession({
   onBack,
   onFinish = () => console.log("→ Alternative Review result page (built later)"),
+  onGiveUp = () => console.log("→ skip to the answer reveal (built later)"),
 }) {
   const { user } = useAuth();
   const [dictId, setDictId] = useState(null);
@@ -101,7 +120,7 @@ export default function AlternativeReviewSession({
         </header>
 
         {/* key on prompt id → all sentence/tracker state resets when the queue advances */}
-        <SandboxCard key={prompt.id} prompt={prompt} onOpenWord={setDictId} onFinish={onFinish} />
+        <SandboxCard key={prompt.id} prompt={prompt} onOpenWord={setDictId} onFinish={onFinish} onGiveUp={onGiveUp} />
       </div>
 
       {dictId && <DictionaryPage entryId={dictId} onBack={() => setDictId(null)} />}
@@ -109,12 +128,15 @@ export default function AlternativeReviewSession({
   );
 }
 
-function SandboxCard({ prompt, onOpenWord, onFinish }) {
+function SandboxCard({ prompt, onOpenWord, onFinish, onGiveUp }) {
   const [value, setValue] = useState("");
   const [showKeyboard, setShowKeyboard] = useState(true);
   const [litKey, setLitKey] = useState(null);
+  const [shiftLock, setShiftLock] = useState(false); // sticky — tapped ⇧ on screen
+  const [shiftHeld, setShiftHeld] = useState(false); // momentary — physical Shift held
   const inputRef = useRef(null);
   const flashTimer = useRef(null);
+  const shifted = shiftLock || shiftHeld;
 
   // Briefly light up the on-screen key matching the character just typed/clicked.
   const flash = (ch) => {
@@ -123,9 +145,59 @@ function SandboxCard({ prompt, onOpenWord, onFinish }) {
     flashTimer.current = setTimeout(() => setLitKey(null), 350);
   };
 
+  // Insert at the caret (not append) so on-screen taps and physical keystrokes mix
+  // cleanly even when the user moves the cursor mid-sentence. The caret position is
+  // restored in an effect — setting it inline races React's re-render, which resets
+  // the caret to the end when the controlled value changes.
+  const caretRef = useRef(null);
+  useEffect(() => {
+    if (caretRef.current != null) {
+      inputRef.current?.setSelectionRange(caretRef.current, caretRef.current);
+      caretRef.current = null;
+    }
+  }, [value]);
+
+  const insertChar = (ch) => {
+    const el = inputRef.current;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? value.length;
+    caretRef.current = start + ch.length;
+    setValue((v) => v.slice(0, start) + ch + v.slice(end));
+  };
+
+  const backspace = () => {
+    const el = inputRef.current;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? value.length;
+    const from = start === end ? Math.max(0, start - 1) : start;
+    caretRef.current = from;
+    setValue((v) => v.slice(0, from) + v.slice(end));
+    flash("⌫");
+  };
+
   const pressKey = (ch) => {
-    setValue((v) => v + ch);
+    insertChar(ch);
     flash(ch);
+  };
+
+  // Physical typing → Thai. If the OS layout already produces a Thai character, let
+  // the native input handle it and just light the key. Otherwise remap the physical
+  // key position (e.code) to its Kedmanee character, honoring Shift (held or locked).
+  const onKeyDown = (e) => {
+    if (e.key === "Shift") { setShiftHeld(true); return; }
+    if (e.key === "Backspace") { flash("⌫"); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return; // keep shortcuts (⌘A, ⌘R…) intact
+    if (/[\u0E00-\u0E7F]/.test(e.key)) { flash(e.key); return; }
+    if (e.key === " ") { flash(" "); return; }
+    const k = CODE_MAP[e.code];
+    if (k) {
+      e.preventDefault();
+      pressKey(e.shiftKey || shiftLock ? k.s : k.n);
+    }
+  };
+
+  const onKeyUp = (e) => {
+    if (e.key === "Shift") setShiftHeld(false);
   };
 
   const matched = prompt.words.map((w) => value.includes(w.thai));
@@ -155,7 +227,8 @@ function SandboxCard({ prompt, onOpenWord, onFinish }) {
               autoFocus
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              onKeyDown={(e) => flash(e.key === "Backspace" ? "⌫" : e.key)}
+              onKeyDown={onKeyDown}
+              onKeyUp={onKeyUp}
               placeholder="Describe it in Thai…"
               className="w-full max-w-[560px] mx-auto block rounded-2xl border-2 border-[#E2E8F0] dark:border-[#243A56] bg-[#F7F9FA] dark:bg-[#0F1E35] outline-none focus:border-[#7BC74D] transition-colors px-6 py-4 text-[18px] text-center text-[#2D3748] dark:text-[#E8F0F8] placeholder:text-[#A5B0BC] dark:placeholder:text-[#5E7290]"
               style={quicksand}
@@ -164,7 +237,7 @@ function SandboxCard({ prompt, onOpenWord, onFinish }) {
             {/* keyboard header + toggle */}
             <div className="flex items-center justify-between mt-7 mb-2.5 max-w-[720px] mx-auto">
               <p className="m-0 text-[13px] font-bold text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-                Thai keyboard — tap a key or type along, it lights up as you go
+                Thai keyboard — tap a key or type on yours, it types Thai and lights up as you go
               </p>
               <button
                 onClick={() => setShowKeyboard((s) => !s)}
@@ -183,25 +256,34 @@ function SandboxCard({ prompt, onOpenWord, onFinish }) {
               >
                 {KEY_ROWS.map((row, r) => (
                   <div key={r} className="flex gap-1.5">
-                    {ROW_SPACERS[r].l > 0 && <Spacer flex={ROW_SPACERS[r].l} />}
+                    {r === 3 ? (
+                      <ShiftKey active={shifted} onPress={() => setShiftLock((s) => !s)} />
+                    ) : (
+                      ROW_SPACERS[r].l > 0 && <Spacer flex={ROW_SPACERS[r].l} />
+                    )}
                     {row.map((k) => (
                       <Key
-                        key={k.n}
+                        key={k.code}
                         lit={litKey === k.n || litKey === k.s}
-                        onPress={() => pressKey(k.n)}
-                        label={keycap(k.n)}
-                        shiftLabel={keycap(k.s)}
+                        onPress={(e) => pressKey(shifted || e.shiftKey ? k.s : k.n)}
+                        label={keycap(shifted ? k.s : k.n)}
+                        shiftLabel={keycap(shifted ? k.n : k.s)}
                       />
                     ))}
-                    {ROW_SPACERS[r].r > 0 && <Spacer flex={ROW_SPACERS[r].r} />}
+                    {r === 0 ? (
+                      <Key wide={1.4} lit={litKey === "⌫"} label="⌫" onPress={backspace} />
+                    ) : r === 3 ? (
+                      <ShiftKey active={shifted} onPress={() => setShiftLock((s) => !s)} />
+                    ) : (
+                      ROW_SPACERS[r].r > 0 && <Spacer flex={ROW_SPACERS[r].r} />
+                    )}
                   </div>
                 ))}
-                {/* bottom row: backspace + space bar */}
+                {/* bottom row: space bar */}
                 <div className="flex gap-1.5">
-                  <Spacer flex={1.2} />
-                  <Key wide={1.6} lit={litKey === "⌫"} label="⌫" onPress={() => { setValue((v) => v.slice(0, -1)); flash("⌫"); }} />
-                  <Key wide={6} lit={litKey === " "} label="space" small onPress={() => pressKey(" ")} />
-                  <Spacer flex={1.2} />
+                  <Spacer flex={2.2} />
+                  <Key wide={5.5} lit={litKey === " "} label="space" small onPress={() => pressKey(" ")} />
+                  <Spacer flex={2.2} />
                 </div>
               </div>
             )}
@@ -270,7 +352,7 @@ function SandboxCard({ prompt, onOpenWord, onFinish }) {
               })}
             </div>
 
-            {allMatched && (
+            {allMatched ? (
               <div className="mt-7 flex flex-col items-center gap-4" style={{ animation: "mmm-rise 0.45s ease both" }}>
                 <p className="m-0 text-[16px] font-extrabold text-[#3E7A2E] dark:text-[#A8E06C] text-center" style={nunito}>
                   🎉 You used every word — nicely done!
@@ -281,6 +363,17 @@ function SandboxCard({ prompt, onOpenWord, onFinish }) {
                   style={nunito}
                 >
                   Submit sentence <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            ) : (
+              // escape hatch: stuck users skip straight to the answer reveal (built later)
+              <div className="mt-7 flex justify-center">
+                <button
+                  onClick={onGiveUp}
+                  className="rounded-full bg-transparent border-2 border-[#D5DAE0] dark:border-[#3A5A7A] px-6 py-2.5 text-[14px] font-extrabold text-[#7A8696] dark:text-[#8AA6C4] cursor-pointer hover:border-[#8A94A0] hover:text-[#4A5568] dark:hover:border-[#5E7A9A] dark:hover:text-[#C4D2E0] transition-colors"
+                  style={nunito}
+                >
+                  Finish for now — show me the answer
                 </button>
               </div>
             )}
@@ -322,6 +415,29 @@ function Key({ label, shiftLabel, lit, onPress, wide = 1, small = false }) {
 
 function Spacer({ flex }) {
   return <span aria-hidden="true" className="rounded-lg bg-[#D5DAE0]/60 dark:bg-white/8 h-11" style={{ flex }} />;
+}
+
+// Sticky shift — tap to lock the shifted layer (Thai numerals & rarer letters), tap
+// again to release. Holding physical Shift previews the same layer momentarily.
+function ShiftKey({ active, onPress }) {
+  return (
+    <button
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onPress}
+      aria-label="Shift"
+      aria-pressed={active}
+      className={`
+        flex items-center justify-center h-11 rounded-lg border cursor-pointer
+        transition-colors duration-150 select-none text-[16px] font-bold
+        ${active
+          ? "bg-[#4A5568] dark:bg-[#5B9FD6] border-[#2D3748] dark:border-[#3E7EC9] text-white shadow-inner"
+          : "bg-[#E2E6EB] dark:bg-white/10 border-[#D5DAE0] dark:border-[#243A56] text-[#5A6A70] dark:text-[#9FB6C0] hover:bg-[#D5DAE0] dark:hover:bg-white/15"}
+      `}
+      style={{ flex: 1.5 }}
+    >
+      ⇧
+    </button>
+  );
 }
 
 /* ─────────────────────────── prompt artwork ─────────────────────────── */
