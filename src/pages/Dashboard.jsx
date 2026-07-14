@@ -14,6 +14,7 @@ import ReviewsTotalCard from "../components/dashboard/ReviewsTotalCard.jsx";
 import ClustersPage from "./ClustersPage.jsx";
 import ReviewSession from "./ReviewSession.jsx";
 import VocabularyReadingSession from "./VocabularyReadingSession.jsx";
+import AlternativeReviewSession from "./AlternativeReviewSession.jsx";
 
 export default function Dashboard() {
   // ── Sub-navigation (placeholder — swap for a router later) ─────────
@@ -123,7 +124,7 @@ export default function Dashboard() {
   const startLessons     = () => setView("reading");
   const finishReading    = (wordIds) => console.log("→ transfer to daily reviews:", wordIds); // placeholder — future: append to reviews queue via API
   const startReview      = () => setView("review");
-  const startAltReview   = () => console.log("→ Alternative Review (Image Sandbox)");
+  const startAltReview   = () => setView("altreview");
   const goToClustersTab  = () => setView("clusters");
   const goToCluster      = (id) => { setClusterToOpen(id); setView("clusters"); };
   const goToIndexTab     = () => console.log("→ Index tab");
@@ -141,6 +142,9 @@ export default function Dashboard() {
   }
   if (view === "reading") {
     return <VocabularyReadingSession onBack={() => setView("home")} onFinish={finishReading} />;
+  }
+  if (view === "altreview") {
+    return <AlternativeReviewSession onBack={() => setView("home")} />;
   }
 
   return (

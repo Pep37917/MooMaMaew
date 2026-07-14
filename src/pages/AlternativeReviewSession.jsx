@@ -1,0 +1,386 @@
+import { useRef, useState } from "react";
+import { useAuth } from "../context/AuthContext.jsx";
+import DictionaryPage, { DICTIONARY } from "./DictionaryPage.jsx";
+
+const nunito = { fontFamily: "'Nunito',sans-serif" };
+const quicksand = { fontFamily: "'Quicksand',sans-serif" };
+
+// ── placeholder prompt queue (replace with API fetch) ──
+// e.g. useEffect(() => { fetch("/api/alt-reviews/next").then(r => r.json()).then(setPrompt) }, [])
+// `art` keys into ART below — swap for real image URLs once the backend serves them.
+// `words` are the target vocabulary the sentence should use; matching is a simple
+// substring check, so word order in the sentence doesn't matter.
+const PROMPTS = [
+  {
+    id: "turtle",
+    art: "turtle",
+    words: [
+      { id: "khiao", thai: "เขียว", en: "Green",  color: "#4FB06A" },
+      { id: "tao",   thai: "เต่า",  en: "Turtle", color: "#B678E0" },
+      { id: "yai",   thai: "ใหญ่",  en: "Big",    color: "#5B9FD6" },
+    ],
+  },
+];
+
+// ── Thai Kedmanee keyboard layout ──
+// Each key: n = unshifted character, s = shifted character (shown small, above).
+const KEY_ROWS = [
+  [
+    { n: "_", s: "%" }, { n: "ๅ", s: "+" }, { n: "/", s: "๑" }, { n: "-", s: "๒" },
+    { n: "ภ", s: "๓" }, { n: "ถ", s: "๔" }, { n: "ุ", s: "ู" }, { n: "ึ", s: "฿" },
+    { n: "ค", s: "๕" }, { n: "ต", s: "๖" }, { n: "จ", s: "๗" }, { n: "ข", s: "๘" }, { n: "ช", s: "๙" },
+  ],
+  [
+    { n: "ๆ", s: "๐" }, { n: "ไ", s: "\"" }, { n: "ำ", s: "ฎ" }, { n: "พ", s: "ฑ" },
+    { n: "ะ", s: "ธ" }, { n: "ั", s: "ํ" }, { n: "ี", s: "๊" }, { n: "ร", s: "ณ" },
+    { n: "น", s: "ฯ" }, { n: "ย", s: "ญ" }, { n: "บ", s: "ฐ" }, { n: "ล", s: "," },
+  ],
+  [
+    { n: "ฟ", s: "ฤ" }, { n: "ห", s: "ฆ" }, { n: "ก", s: "ฏ" }, { n: "ด", s: "โ" },
+    { n: "เ", s: "ฌ" }, { n: "้", s: "็" }, { n: "่", s: "๋" }, { n: "า", s: "ษ" },
+    { n: "ส", s: "ศ" }, { n: "ว", s: "ซ" }, { n: "ง", s: "." },
+  ],
+  [
+    { n: "ผ", s: "(" }, { n: "ป", s: ")" }, { n: "แ", s: "ฉ" }, { n: "อ", s: "ฮ" },
+    { n: "ิ", s: "ฺ" }, { n: "ื", s: "์" }, { n: "ท", s: "?" }, { n: "ม", s: "ฒ" },
+    { n: "ใ", s: "ฬ" }, { n: "ฝ", s: "ฦ" },
+  ],
+];
+
+// Side spacers per row (flex values) — mimic a physical keyboard's stagger.
+const ROW_SPACERS = [
+  { l: 0,   r: 1.4 },
+  { l: 0.6, r: 0.8 },
+  { l: 0.9, r: 1.1 },
+  { l: 1.5, r: 1.5 },
+];
+
+// Combining marks (vowels/tones that attach to a consonant) are rendered alone on
+// keycaps — the text shaper draws its own dotted-circle placeholder for lone marks,
+// so no manual prefix is needed (U+25CC is missing from the app's fonts and renders
+// as a box).
+const keycap = (c) => c;
+
+export default function AlternativeReviewSession({
+  onBack,
+  onFinish = () => console.log("→ Alternative Review result page (built later)"),
+}) {
+  const { user } = useAuth();
+  const [dictId, setDictId] = useState(null);
+  const prompt = PROMPTS[0];
+
+  // The review stays mounted (hidden) while a dictionary subpage is open, so the
+  // typed sentence and tracker state survive the round-trip — same pattern as ReviewSession.
+  return (
+    <>
+      <div
+        className={`relative min-h-screen overflow-hidden bg-white dark:bg-[#0A1424] transition-colors duration-300 ${dictId ? "hidden" : ""}`}
+        style={quicksand}
+      >
+        {/* ── top bar ── */}
+        <header className="relative z-10 flex items-center justify-between px-6 lg:px-10 py-4">
+          <button
+            onClick={onBack}
+            className="flex items-center gap-2 bg-transparent border-none cursor-pointer text-[15px] font-extrabold text-[#2D3748] dark:text-[#E8F0F8] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
+            style={nunito}
+          >
+            <HomeIcon className="w-5 h-5" />
+            Back
+          </button>
+
+          <h1 className="m-0 text-[19px] text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>
+            Alternative <span className="font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>Review</span>
+          </h1>
+
+          <div
+            className="w-11 h-11 rounded-full overflow-hidden border-2 border-[#E2E8F0] dark:border-[#243A56] bg-linear-to-br from-[#7BC74D] to-[#A8E06C] flex items-center justify-center text-white text-[17px] font-black shrink-0"
+            style={nunito}
+          >
+            {user?.name?.[0]?.toUpperCase() || "U"}
+          </div>
+        </header>
+
+        {/* key on prompt id → all sentence/tracker state resets when the queue advances */}
+        <SandboxCard key={prompt.id} prompt={prompt} onOpenWord={setDictId} onFinish={onFinish} />
+      </div>
+
+      {dictId && <DictionaryPage entryId={dictId} onBack={() => setDictId(null)} />}
+    </>
+  );
+}
+
+function SandboxCard({ prompt, onOpenWord, onFinish }) {
+  const [value, setValue] = useState("");
+  const [showKeyboard, setShowKeyboard] = useState(true);
+  const [litKey, setLitKey] = useState(null);
+  const inputRef = useRef(null);
+  const flashTimer = useRef(null);
+
+  // Briefly light up the on-screen key matching the character just typed/clicked.
+  const flash = (ch) => {
+    setLitKey(ch);
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setLitKey(null), 350);
+  };
+
+  const pressKey = (ch) => {
+    setValue((v) => v + ch);
+    flash(ch);
+  };
+
+  const matched = prompt.words.map((w) => value.includes(w.thai));
+  const matchedCount = matched.filter(Boolean).length;
+  const firstUnmatched = matched.findIndex((m) => !m);
+  const allMatched = matchedCount === prompt.words.length;
+
+  return (
+    <>
+      {/* ── image band ── */}
+      <section className="relative bg-[#FBF1CF] dark:bg-[#2A2410] transition-colors duration-300 px-6 py-8 flex items-center justify-center">
+        <div className="h-44 sm:h-52" style={{ animation: "float-soft 5.5s ease-in-out infinite" }}>
+          <PromptArt art={prompt.art} />
+        </div>
+      </section>
+
+      <div className="relative z-10 mx-auto max-w-[1280px] px-6 lg:px-10 pt-8 pb-16">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-10 lg:gap-14">
+          {/* ── left: question + answer + keyboard ── */}
+          <section style={{ animation: "mmm-rise 0.5s ease both" }}>
+            <h2 className="m-0 mb-5 text-center text-[clamp(22px,3.2vw,30px)] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+              How would you describe this image?
+            </h2>
+
+            <input
+              ref={inputRef}
+              autoFocus
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={(e) => flash(e.key === "Backspace" ? "⌫" : e.key)}
+              placeholder="Describe it in Thai…"
+              className="w-full max-w-[560px] mx-auto block rounded-2xl border-2 border-[#E2E8F0] dark:border-[#243A56] bg-[#F7F9FA] dark:bg-[#0F1E35] outline-none focus:border-[#7BC74D] transition-colors px-6 py-4 text-[18px] text-center text-[#2D3748] dark:text-[#E8F0F8] placeholder:text-[#A5B0BC] dark:placeholder:text-[#5E7290]"
+              style={quicksand}
+            />
+
+            {/* keyboard header + toggle */}
+            <div className="flex items-center justify-between mt-7 mb-2.5 max-w-[720px] mx-auto">
+              <p className="m-0 text-[13px] font-bold text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                Thai keyboard — tap a key or type along, it lights up as you go
+              </p>
+              <button
+                onClick={() => setShowKeyboard((s) => !s)}
+                className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer text-[13px] font-bold text-[#7A8696] dark:text-[#8AA6C4] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
+                style={quicksand}
+              >
+                <KeyboardIcon className="w-5 h-5" />
+                {showKeyboard ? "Hide" : "Show"}
+              </button>
+            </div>
+
+            {showKeyboard && (
+              <div
+                className="max-w-[720px] mx-auto rounded-2xl bg-[#EDEFF2] dark:bg-white/5 border border-[#E2E8F0] dark:border-[#243A56] p-2.5 flex flex-col gap-1.5"
+                style={{ animation: "mmm-rise 0.4s ease both" }}
+              >
+                {KEY_ROWS.map((row, r) => (
+                  <div key={r} className="flex gap-1.5">
+                    {ROW_SPACERS[r].l > 0 && <Spacer flex={ROW_SPACERS[r].l} />}
+                    {row.map((k) => (
+                      <Key
+                        key={k.n}
+                        lit={litKey === k.n || litKey === k.s}
+                        onPress={() => pressKey(k.n)}
+                        label={keycap(k.n)}
+                        shiftLabel={keycap(k.s)}
+                      />
+                    ))}
+                    {ROW_SPACERS[r].r > 0 && <Spacer flex={ROW_SPACERS[r].r} />}
+                  </div>
+                ))}
+                {/* bottom row: backspace + space bar */}
+                <div className="flex gap-1.5">
+                  <Spacer flex={1.2} />
+                  <Key wide={1.6} lit={litKey === "⌫"} label="⌫" onPress={() => { setValue((v) => v.slice(0, -1)); flash("⌫"); }} />
+                  <Key wide={6} lit={litKey === " "} label="space" small onPress={() => pressKey(" ")} />
+                  <Spacer flex={1.2} />
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* ── right: sentence composition tracker ── */}
+          <aside style={{ animation: "mmm-rise 0.5s 0.1s ease both" }}>
+            <div className="flex items-center gap-3.5 mb-6">
+              <span
+                className="flex items-center justify-center w-12 h-12 rounded-2xl bg-linear-to-br from-[#7BD0E8] to-[#54B3D6] text-white text-[24px] font-black shadow-[0_4px_12px_rgba(84,179,214,0.4)]"
+                style={nunito}
+                aria-hidden="true"
+              >
+                ก
+              </span>
+              <h3 className="m-0 text-[26px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+                Your words
+              </h3>
+              <span className="ml-auto text-[15px] font-extrabold text-[#7A8696] dark:text-[#8AA6C4]" style={nunito}>
+                {matchedCount}/{prompt.words.length}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-4">
+              {prompt.words.map((w, i) => {
+                const isMatched = matched[i];
+                const isNext = i === firstUnmatched;
+                return (
+                  <div
+                    key={w.id}
+                    className="flex items-center gap-4 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-4 py-3 min-h-[68px]"
+                  >
+                    {isMatched ? (
+                      <>
+                        <span
+                          key={`${w.id}-filled`}
+                          className="rounded-xl px-5 py-2 text-[20px] font-black text-white shadow-sm"
+                          style={{ ...nunito, background: w.color, animation: "mmm-pop 0.45s cubic-bezier(.34,1.56,.64,1) both" }}
+                        >
+                          {w.thai}
+                        </span>
+                        <span className="text-[17px] font-bold text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
+                          {w.en}
+                        </span>
+                        <button
+                          onClick={() => onOpenWord(w.id)}
+                          title={DICTIONARY[w.id] ? `Open “${w.thai}” in the dictionary` : `No dictionary entry for “${w.thai}” yet`}
+                          aria-label={`Open ${w.en} in the dictionary`}
+                          className="ml-auto flex items-center justify-center w-10 h-10 rounded-full bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] border-none cursor-pointer shadow-sm transition-transform duration-200 hover:translate-x-1"
+                        >
+                          <ArrowIcon className="w-5 h-5" />
+                        </button>
+                      </>
+                    ) : isNext ? (
+                      // teaser: the next word's color peeks through, but not the word itself
+                      <span
+                        className="rounded-xl w-24 h-10 opacity-60"
+                        style={{ background: w.color }}
+                        aria-label="Next word to find"
+                      />
+                    ) : (
+                      <span className="rounded-xl w-24 h-10 bg-[#E2E8ED] dark:bg-white/10" aria-hidden="true" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {allMatched && (
+              <div className="mt-7 flex flex-col items-center gap-4" style={{ animation: "mmm-rise 0.45s ease both" }}>
+                <p className="m-0 text-[16px] font-extrabold text-[#3E7A2E] dark:text-[#A8E06C] text-center" style={nunito}>
+                  🎉 You used every word — nicely done!
+                </p>
+                <button
+                  onClick={onFinish}
+                  className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
+                  style={nunito}
+                >
+                  Submit sentence <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            )}
+          </aside>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/* ─────────────────────────── keyboard pieces ─────────────────────────── */
+function Key({ label, shiftLabel, lit, onPress, wide = 1, small = false }) {
+  return (
+    <button
+      // preventDefault on mousedown keeps focus in the sentence input while clicking keys
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onPress}
+      aria-label={`Key ${label}`}
+      className={`
+        relative flex flex-col items-center justify-center h-11 rounded-lg border cursor-pointer
+        transition-colors duration-150 select-none
+        ${lit
+          ? "bg-[#7BC74D] border-[#5BA332] text-white shadow-[0_0_10px_rgba(123,199,77,0.55)]"
+          : "bg-white dark:bg-[#0F1E35] border-[#D5DAE0] dark:border-[#243A56] text-[#2D3748] dark:text-[#E8F0F8] hover:bg-[#F1F8E2] dark:hover:bg-[#16260E]"}
+      `}
+      style={{ flex: wide }}
+    >
+      {shiftLabel && (
+        <span className={`absolute top-0.5 left-1.5 text-[9px] leading-none ${lit ? "text-white/80" : "text-[#A5B0BC] dark:text-[#5E7290]"}`} style={quicksand}>
+          {shiftLabel}
+        </span>
+      )}
+      <span className={small ? "text-[11px] font-bold" : "text-[16px] font-bold leading-none mt-1"} style={quicksand}>
+        {label}
+      </span>
+    </button>
+  );
+}
+
+function Spacer({ flex }) {
+  return <span aria-hidden="true" className="rounded-lg bg-[#D5DAE0]/60 dark:bg-white/8 h-11" style={{ flex }} />;
+}
+
+/* ─────────────────────────── prompt artwork ─────────────────────────── */
+// Placeholder art registry — swap for <img src={prompt.imageUrl}> when the API serves real images.
+function PromptArt({ art }) {
+  if (art === "turtle") return <TurtleArt />;
+  return null;
+}
+
+function TurtleArt() {
+  return (
+    <svg viewBox="0 0 240 150" className="h-full w-auto" role="img" aria-label="A big green turtle">
+      {/* legs */}
+      <ellipse cx="78" cy="128" rx="16" ry="12" fill="#9CCB84" />
+      <ellipse cx="168" cy="128" rx="16" ry="12" fill="#9CCB84" />
+      {/* tail */}
+      <path d="M196 118 Q214 112 210 126 Q202 132 194 127 Z" fill="#9CCB84" />
+      {/* head */}
+      <circle cx="52" cy="78" r="26" fill="#9CCB84" />
+      <circle cx="44" cy="72" r="3.5" fill="#2D3748" />
+      <path d="M40 86 Q47 91 54 86" stroke="#4E7F4E" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      {/* shell */}
+      <path d="M66 118 Q64 58 126 52 Q192 48 196 112 Q196 124 182 124 L80 124 Q66 124 66 118 Z" fill="#4E8F4E" />
+      {/* shell crosshatch */}
+      <g stroke="#2F6B2F" strokeWidth="7" strokeLinecap="round">
+        <path d="M92 66 L172 108" />
+        <path d="M118 56 L188 92" />
+        <path d="M148 54 L100 116" />
+        <path d="M176 62 L128 118" />
+        <path d="M84 92 L120 118" />
+      </g>
+    </svg>
+  );
+}
+
+/* ─────────────────────────── icons ─────────────────────────── */
+function HomeIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M4 11.5 12 4l8 7.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6 10v9h12v-9" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M10 19v-5h4v5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ArrowIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function KeyboardIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <rect x="2.5" y="6" width="19" height="12" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h.01M6 14h.01M9 14h6M18 14h.01" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}

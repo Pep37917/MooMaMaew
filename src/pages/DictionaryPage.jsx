@@ -131,6 +131,30 @@ export const DICTIONARY = {
     compositions: [],
     stats: { meaningCorrect: 0, altReviewCorrect: 0 },
   },
+  khiao: {
+    id: "khiao",
+    thai: "เขียว",
+    en: "green",
+    roman: "khǐao",
+    mastery: "learning",
+    definition: "green",
+    clusterTags: [
+      { cluster: "general", label: "General" },
+    ],
+    typeTags: ["Adjective", "Common Use"],
+    thaiAlt: [{ thai: "สีเขียว" }],
+    engAlt: "green-colored",
+    userSyns: [],
+    explanation: "The color green — of leaves, unripe fruit, or a traffic light. Usually paired with สี (color) as “สีเขียว” when naming the color itself.",
+    finalConsonant: "ว",
+    examples: [
+      { thai: "ใบไม้สีเขียว",           en: "The leaves are green" },
+      { thai: "ไฟเขียวแล้ว ไปได้เลย",   en: "The light is green — you can go" },
+      { thai: "เต่าตัวนี้สีเขียวเข้ม",   en: "This turtle is dark green" },
+    ],
+    compositions: [],
+    stats: { meaningCorrect: 48, altReviewCorrect: 35 },
+  },
 };
 
 export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => console.log(`→ dictionary: ${t}`) }) {
