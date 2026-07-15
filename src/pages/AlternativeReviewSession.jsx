@@ -8,16 +8,33 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 // ── placeholder prompt queue (replace with API fetch) ──
 // e.g. useEffect(() => { fetch("/api/alt-reviews/next").then(r => r.json()).then(setPrompt) }, [])
 // `art` keys into ART below — swap for real image URLs once the backend serves them.
-// `words` are the target vocabulary the sentence should use; matching is a simple
-// substring check, so word order in the sentence doesn't matter.
+// `words` are the sentence's target *categories* (noun/adjective/slang…), each with a
+// pool of `accepted` words — any one of them fills the slot, so e.g. either "green" or
+// "big" satisfies the Adjective box, and slang like "โคตร" fills the Slang box the same
+// way "มาก" would. Matching is substring-based, so word order doesn't matter.
 const PROMPTS = [
   {
     id: "turtle",
     art: "turtle",
     words: [
-      { id: "khiao", thai: "เขียว", en: "Green",  color: "#4FB06A" },
-      { id: "tao",   thai: "เต่า",  en: "Turtle", color: "#B678E0" },
-      { id: "yai",   thai: "ใหญ่",  en: "Big",    color: "#5B9FD6" },
+      {
+        id: "noun", category: "Noun", color: "#B678E0",
+        accepted: [{ id: "tao", thai: "เต่า", en: "Turtle" }],
+      },
+      {
+        id: "adjective", category: "Adjective", color: "#4FB06A",
+        accepted: [
+          { id: "khiao", thai: "เขียว", en: "Green" },
+          { id: "yai",   thai: "ใหญ่",  en: "Big" },
+        ],
+      },
+      {
+        id: "slang", category: "Slang", color: "#F0865E",
+        accepted: [
+          { id: "kord", thai: "โคตร", en: "Extremely (slang)" },
+          { id: "maak", thai: "มาก",  en: "Very" },
+        ],
+      },
     ],
   },
 ];
@@ -200,7 +217,9 @@ function SandboxCard({ prompt, onOpenWord, onFinish, onGiveUp }) {
     if (e.key === "Shift") setShiftHeld(false);
   };
 
-  const matched = prompt.words.map((w) => value.includes(w.thai));
+  // Each category slot is filled by whichever of its accepted words appears first
+  // in the sentence; the category itself (not the specific word) drives the slot's color.
+  const matched = prompt.words.map((cat) => cat.accepted.find((w) => value.includes(w.thai)) ?? null);
   const matchedCount = matched.filter(Boolean).length;
   const firstUnmatched = matched.findIndex((m) => !m);
   const allMatched = matchedCount === prompt.words.length;
@@ -308,41 +327,54 @@ function SandboxCard({ prompt, onOpenWord, onFinish, onGiveUp }) {
             </div>
 
             <div className="flex flex-col gap-4">
-              {prompt.words.map((w, i) => {
-                const isMatched = matched[i];
+              {prompt.words.map((cat, i) => {
+                const match = matched[i];
                 const isNext = i === firstUnmatched;
+                const dictValid = match && !!DICTIONARY[match.id];
                 return (
                   <div
-                    key={w.id}
-                    className="flex items-center gap-4 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-4 py-3 min-h-[68px]"
+                    key={cat.id}
+                    className="flex items-center gap-3 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-4 py-3 min-h-[68px]"
                   >
-                    {isMatched ? (
+                    <span
+                      className="shrink-0 rounded-full bg-[#8A94A8] dark:bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white dark:text-[#D6E2F0]"
+                      style={quicksand}
+                    >
+                      {cat.category}
+                    </span>
+                    {match ? (
                       <>
                         <span
-                          key={`${w.id}-filled`}
+                          key={`${cat.id}-filled`}
                           className="rounded-xl px-5 py-2 text-[20px] font-black text-white shadow-sm"
-                          style={{ ...nunito, background: w.color, animation: "mmm-pop 0.45s cubic-bezier(.34,1.56,.64,1) both" }}
+                          style={{ ...nunito, background: cat.color, animation: "mmm-pop 0.45s cubic-bezier(.34,1.56,.64,1) both" }}
                         >
-                          {w.thai}
+                          {match.thai}
                         </span>
                         <span className="text-[17px] font-bold text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
-                          {w.en}
+                          {match.en}
                         </span>
                         <button
-                          onClick={() => onOpenWord(w.id)}
-                          title={DICTIONARY[w.id] ? `Open “${w.thai}” in the dictionary` : `No dictionary entry for “${w.thai}” yet`}
-                          aria-label={`Open ${w.en} in the dictionary`}
-                          className="ml-auto flex items-center justify-center w-10 h-10 rounded-full bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] border-none cursor-pointer shadow-sm transition-transform duration-200 hover:translate-x-1"
+                          onClick={() => dictValid && onOpenWord(match.id)}
+                          disabled={!dictValid}
+                          title={dictValid ? `Open “${match.thai}” in the dictionary` : `No dictionary entry for “${match.thai}” yet`}
+                          aria-label={`Open ${match.en} in the dictionary`}
+                          className={`ml-auto flex items-center justify-center w-10 h-10 rounded-full border-none shadow-sm transition-transform duration-200 ${
+                            dictValid
+                              ? "bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] cursor-pointer hover:translate-x-1"
+                              : "bg-[#D5DAE0] dark:bg-white/10 text-white/70 dark:text-white/30 cursor-not-allowed"
+                          }`}
                         >
                           <ArrowIcon className="w-5 h-5" />
                         </button>
                       </>
                     ) : isNext ? (
-                      // teaser: the next word's color peeks through, but not the word itself
+                      // teaser: the category's color peeks through so the user knows which
+                      // slot is next, without giving away which specific word fills it
                       <span
                         className="rounded-xl w-24 h-10 opacity-60"
-                        style={{ background: w.color }}
-                        aria-label="Next word to find"
+                        style={{ background: cat.color }}
+                        aria-label={`Next: ${cat.category}`}
                       />
                     ) : (
                       <span className="rounded-xl w-24 h-10 bg-[#E2E8ED] dark:bg-white/10" aria-hidden="true" />
