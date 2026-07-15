@@ -36,6 +36,13 @@ const PROMPTS = [
         ],
       },
     ],
+    // model answers shown on the evaluation page (placeholder — API later)
+    solutions: [
+      { thai: "เต่าสีเขียวตัวใหญ่มาก",      en: "A very big green turtle" },
+      { thai: "เต่าตัวนี้ทั้งเขียวทั้งใหญ่", en: "This turtle is both green and big" },
+      { thai: "เต่าเขียวตัวนี้โคตรใหญ่",    en: "This green turtle is crazy big (slang)" },
+    ],
+    tip: "“โคตร” is casual slang — perfect with friends, but swap it for “มาก” in polite or formal settings.",
   },
 ];
 
@@ -98,11 +105,13 @@ const keycap = (c) => c;
 
 export default function AlternativeReviewSession({
   onBack,
-  onFinish = () => console.log("→ Alternative Review result page (built later)"),
-  onGiveUp = () => console.log("→ skip to the answer reveal (built later)"),
+  onNextReview = () => console.log("→ next alternative review prompt (queue advance built later)"),
 }) {
   const { user } = useAuth();
   const [dictId, setDictId] = useState(null);
+  // Once the user submits (or gives up), the evaluation view takes over:
+  // { sentence, matched: [word|null per category], gaveUp }
+  const [result, setResult] = useState(null);
   const prompt = PROMPTS[0];
 
   // The review stays mounted (hidden) while a dictionary subpage is open, so the
@@ -136,8 +145,22 @@ export default function AlternativeReviewSession({
           </div>
         </header>
 
-        {/* key on prompt id → all sentence/tracker state resets when the queue advances */}
-        <SandboxCard key={prompt.id} prompt={prompt} onOpenWord={setDictId} onFinish={onFinish} onGiveUp={onGiveUp} />
+        {/* key on prompt id → all sentence/tracker state resets when the queue advances.
+            The sandbox stays mounted (hidden) behind the evaluation view so "Try again"
+            brings the typed sentence back untouched. */}
+        <div className={result ? "hidden" : ""}>
+          <SandboxCard key={prompt.id} prompt={prompt} onOpenWord={setDictId} onComplete={setResult} />
+        </div>
+
+        {result && (
+          <ResultView
+            prompt={prompt}
+            result={result}
+            onOpenWord={setDictId}
+            onRetry={() => setResult(null)}
+            onNext={onNextReview}
+          />
+        )}
       </div>
 
       {dictId && <DictionaryPage entryId={dictId} onBack={() => setDictId(null)} />}
@@ -145,7 +168,7 @@ export default function AlternativeReviewSession({
   );
 }
 
-function SandboxCard({ prompt, onOpenWord, onFinish, onGiveUp }) {
+function SandboxCard({ prompt, onOpenWord, onComplete }) {
   const [value, setValue] = useState("");
   const [showKeyboard, setShowKeyboard] = useState(true);
   const [litKey, setLitKey] = useState(null);
@@ -392,7 +415,7 @@ function SandboxCard({ prompt, onOpenWord, onFinish, onGiveUp }) {
                   🎉 You used every word — nicely done!
                 </p>
                 <button
-                  onClick={onFinish}
+                  onClick={() => onComplete({ sentence: value, matched, gaveUp: false })}
                   className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
                   style={nunito}
                 >
@@ -400,10 +423,10 @@ function SandboxCard({ prompt, onOpenWord, onFinish, onGiveUp }) {
                 </button>
               </div>
             ) : (
-              // escape hatch: stuck users skip straight to the answer reveal (built later)
+              // escape hatch: stuck users skip straight to the answer reveal
               <div className="mt-7 flex justify-center">
                 <button
-                  onClick={onGiveUp}
+                  onClick={() => onComplete({ sentence: value, matched, gaveUp: true })}
                   className="rounded-full bg-transparent border-2 border-[#D5DAE0] dark:border-[#3A5A7A] px-6 py-2.5 text-[14px] font-extrabold text-[#7A8696] dark:text-[#8AA6C4] cursor-pointer hover:border-[#8A94A0] hover:text-[#4A5568] dark:hover:border-[#5E7A9A] dark:hover:text-[#C4D2E0] transition-colors"
                   style={nunito}
                 >
@@ -415,6 +438,258 @@ function SandboxCard({ prompt, onOpenWord, onFinish, onGiveUp }) {
         </div>
       </div>
     </>
+  );
+}
+
+/* ─────────────────────────── answer evaluation ─────────────────────────── */
+// Splits the sentence into plain/highlighted segments so each matched word renders
+// in its category color inside the user's own sentence.
+function highlightSegments(sentence, positioned) {
+  const sorted = positioned.filter((p) => p && p.index >= 0).sort((a, b) => a.index - b.index);
+  const segs = [];
+  let pos = 0;
+  for (const m of sorted) {
+    if (m.index > pos) segs.push({ text: sentence.slice(pos, m.index) });
+    segs.push({ text: m.thai, color: m.color });
+    pos = m.index + m.thai.length;
+  }
+  if (pos < sentence.length) segs.push({ text: sentence.slice(pos) });
+  return segs;
+}
+
+function ResultView({ prompt, result, onOpenWord, onRetry, onNext }) {
+  const { sentence, matched, gaveUp } = result;
+  const total = prompt.words.length;
+  const usedCount = matched.filter(Boolean).length;
+
+  // Position each matched word in the sentence; category order is already the
+  // expected order (Noun → Adjective → Slang), so ascending indices = correct order.
+  const positioned = matched.map((m, i) =>
+    m ? { ...m, color: prompt.words[i].color, category: prompt.words[i].category, index: sentence.indexOf(m.thai) } : null
+  );
+  const idxs = positioned.filter(Boolean).map((p) => p.index);
+  const orderKnown = idxs.length >= 2;
+  const orderCorrect = orderKnown && idxs.every((p, i) => i === 0 || idxs[i - 1] <= p);
+  const expectedOrder = prompt.words.map((w) => w.category).join(" → ");
+
+  const perfect = !gaveUp && usedCount === total && (!orderKnown || orderCorrect);
+  const verdict = gaveUp
+    ? { icon: "💡", title: "No worries — here's the breakdown", sub: "Study the pieces below, then give it another go." }
+    : perfect
+      ? { icon: "🎉", title: "สุดยอด! Excellent sentence!", sub: "Every word in place and in the right order." }
+      : usedCount === total
+        ? { icon: "✍️", title: "All words used — check the order", sub: `Thai usually goes ${expectedOrder}.` }
+        : { icon: "🌱", title: "Nice try — a few pieces missing", sub: "Compare with the solutions below and try again." };
+
+  const userOrder = positioned.filter(Boolean).sort((a, b) => a.index - b.index);
+  const missing = prompt.words.filter((_, i) => !matched[i]);
+
+  return (
+    <div className="relative z-10 mx-auto max-w-[1280px] px-6 lg:px-10 pt-6 pb-16">
+      {/* ── verdict banner ── */}
+      <div
+        className="relative overflow-hidden flex items-center gap-5 rounded-[28px] bg-linear-to-r from-[#DCEFF6] to-[#E4F3DC] dark:from-[#10222E] dark:to-[#15251A] px-7 py-6"
+        style={{ animation: "mmm-rise 0.5s ease both" }}
+      >
+        <span
+          className="flex items-center justify-center w-14 h-14 shrink-0 rounded-2xl bg-white dark:bg-white/10 text-[28px] shadow-sm"
+          style={{ animation: "mmm-pop 0.5s 0.15s cubic-bezier(.34,1.56,.64,1) both" }}
+          aria-hidden="true"
+        >
+          {verdict.icon}
+        </span>
+        <div className="min-w-0">
+          <h2 className="m-0 text-[clamp(20px,2.6vw,26px)] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+            {verdict.title}
+          </h2>
+          <p className="m-0 mt-1 text-[15px] text-[#4A5A64] dark:text-[#A9C4CE]" style={quicksand}>
+            {verdict.sub}
+          </p>
+        </div>
+        <div className="ml-auto hidden sm:block h-20 shrink-0 opacity-80" aria-hidden="true">
+          <PromptArt art={prompt.art} />
+        </div>
+      </div>
+
+      <div className="mt-9 grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-10 lg:gap-14">
+        {/* ── left: the user's answer + composition check ── */}
+        <section className="flex flex-col gap-8" style={{ animation: "mmm-rise 0.5s 0.1s ease both" }}>
+          <div>
+            <h3 className="m-0 mb-3 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+              Your answer
+            </h3>
+            <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border-2 border-[#E2E8F0] dark:border-[#243A56] px-6 py-5 text-center">
+              {sentence.trim() ? (
+                <p className="m-0 text-[24px] leading-relaxed text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
+                  {highlightSegments(sentence, positioned).map((seg, i) =>
+                    seg.color ? (
+                      <mark key={i} className="rounded-lg px-1.5 py-0.5 text-white font-bold" style={{ background: seg.color }}>
+                        {seg.text}
+                      </mark>
+                    ) : (
+                      <span key={i}>{seg.text}</span>
+                    )
+                  )}
+                </p>
+              ) : (
+                <p className="m-0 text-[16px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                  You skipped this one — no sentence yet.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="m-0 mb-3 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+              Sentence composition
+            </h3>
+            <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border-2 border-[#E2E8F0] dark:border-[#243A56] px-6 py-5">
+              <div className="flex flex-wrap items-center gap-3">
+                {userOrder.map((p, i) => {
+                  const dictValid = !!DICTIONARY[p.id];
+                  return (
+                    <span key={p.id} className="flex items-center gap-3">
+                      {i > 0 && <span className="text-[20px] font-black text-[#B9C4D2] dark:text-[#3A5A7A]" aria-hidden="true">→</span>}
+                      <button
+                        onClick={() => dictValid && onOpenWord(p.id)}
+                        disabled={!dictValid}
+                        title={dictValid ? `Open “${p.thai}” in the dictionary` : `No dictionary entry for “${p.thai}” yet`}
+                        className={`flex flex-col items-center gap-0.5 rounded-xl px-4 py-2 border-none text-white shadow-sm transition-transform duration-200 ${
+                          dictValid ? "cursor-pointer hover:-translate-y-0.5" : "cursor-default"
+                        }`}
+                        style={{ background: p.color, animation: `mmm-pop 0.45s ${0.15 + i * 0.1}s cubic-bezier(.34,1.56,.64,1) both` }}
+                      >
+                        <span className="text-[18px] font-black leading-none" style={nunito}>{p.thai}</span>
+                        <span className="text-[10px] font-bold uppercase tracking-wide opacity-90" style={quicksand}>{p.category}</span>
+                      </button>
+                    </span>
+                  );
+                })}
+                {missing.map((cat) => (
+                  <span key={cat.id} className="flex items-center gap-3">
+                    {(userOrder.length > 0 || missing.indexOf(cat) > 0) && (
+                      <span className="text-[20px] font-black text-[#B9C4D2] dark:text-[#3A5A7A]" aria-hidden="true">→</span>
+                    )}
+                    <span
+                      className="flex flex-col items-center gap-0.5 rounded-xl px-4 py-2 border-2 border-dashed border-[#C4CEDA] dark:border-[#3A5A7A] text-[#8A94A0] dark:text-[#7A8CA0]"
+                    >
+                      <span className="text-[18px] font-black leading-none" style={nunito}>?</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wide" style={quicksand}>{cat.category}</span>
+                    </span>
+                  </span>
+                ))}
+              </div>
+
+              <div className={`mt-5 flex items-center gap-2.5 rounded-xl px-4 py-3 ${
+                !orderKnown
+                  ? "bg-[#EDEFF2] dark:bg-white/5"
+                  : orderCorrect
+                    ? "bg-[#EBF7DC] dark:bg-[#16260E]"
+                    : "bg-[#FCECEA] dark:bg-[#2A1512]"
+              }`}>
+                <span className={`flex items-center justify-center w-6 h-6 rounded-full shrink-0 text-white text-[13px] font-black ${
+                  !orderKnown ? "bg-[#8A94A0]" : orderCorrect ? "bg-[#4E9A46]" : "bg-[#D9534F]"
+                }`} aria-hidden="true">
+                  {!orderKnown ? "–" : orderCorrect ? "✓" : "✗"}
+                </span>
+                <p className={`m-0 text-[14px] font-bold ${
+                  !orderKnown
+                    ? "text-[#5A6A70] dark:text-[#9FB6C0]"
+                    : orderCorrect
+                      ? "text-[#2E6A22] dark:text-[#A8E06C]"
+                      : "text-[#A33530] dark:text-[#F0A79F]"
+                }`} style={quicksand}>
+                  {!orderKnown
+                    ? `Use at least two words to check the order (${expectedOrder}).`
+                    : orderCorrect
+                      ? `Word order matches ${expectedOrder} — nice structure!`
+                      : `Check the order — Thai usually goes ${expectedOrder}.`}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── right: score tiles + model answers ── */}
+        <aside className="flex flex-col gap-8" style={{ animation: "mmm-rise 0.5s 0.2s ease both" }}>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-4">
+              <span className="flex items-center justify-center w-10 h-10 rounded-xl text-[18px] shadow-sm bg-linear-to-br from-[#8FD46A] to-[#4E9A46]" aria-hidden="true">📝</span>
+              <p className="m-0 mt-3 text-[26px] font-black leading-none text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+                {usedCount}<span className="text-[15px] font-extrabold text-[#8A94A0]">/{total}</span>
+              </p>
+              <p className="m-0 mt-1 text-[12.5px] font-bold text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>Words used</p>
+              <div className="mt-2.5 h-2 rounded-full bg-[#E2E8ED] dark:bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-linear-to-r from-[#8FD46A] to-[#4E9A46] transition-[width] duration-700 ease-out"
+                  style={{ width: `${(usedCount / total) * 100}%` }}
+                />
+              </div>
+            </div>
+            <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-4">
+              <span className="flex items-center justify-center w-10 h-10 rounded-xl text-[18px] shadow-sm bg-linear-to-br from-[#7EC8E3] to-[#3E7EC9]" aria-hidden="true">🔀</span>
+              <p className="m-0 mt-3 text-[26px] font-black leading-none" style={{ ...nunito, color: !orderKnown ? "#8A94A0" : orderCorrect ? "#4E9A46" : "#D9534F" }}>
+                {!orderKnown ? "—" : orderCorrect ? "✓" : "✗"}
+              </p>
+              <p className="m-0 mt-1 text-[12.5px] font-bold text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>Word order</p>
+              <p className="m-0 mt-2.5 text-[11px] text-[#8A94A0] dark:text-[#7A8CA0] leading-snug" style={quicksand}>{expectedOrder}</p>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="m-0 mb-3 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+              Alternative solutions
+            </h3>
+            <div className="flex flex-col gap-3">
+              {prompt.solutions.map((s, i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-3.5 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-3.5"
+                  style={{ animation: `mmm-rise 0.45s ${0.25 + i * 0.08}s ease both` }}
+                >
+                  <button
+                    aria-label="Play pronunciation"
+                    title="Play pronunciation"
+                    className="flex items-center justify-center w-9 h-9 shrink-0 rounded-full bg-white dark:bg-white/10 text-[#5A6A70] dark:text-[#A8BCA0] border-none cursor-pointer hover:bg-[#E2E8F0] dark:hover:bg-white/20 transition-colors"
+                  >
+                    <SpeakerIcon className="w-5 h-5" />
+                  </button>
+                  <div className="min-w-0">
+                    <p className="m-0 text-[17px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{s.thai}</p>
+                    <p className="m-0 mt-0.5 text-[13.5px] italic text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{s.en}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {prompt.tip && (
+            <div className="rounded-2xl bg-[#FFF9E6] dark:bg-[#2A2410] border border-[#F0E4B0] dark:border-[#4A3F1A] px-5 py-4">
+              <p className="m-0 text-[13px] font-black uppercase tracking-wide text-[#B5740F] dark:text-[#F0C36B]" style={nunito}>💬 Usage tip</p>
+              <p className="m-0 mt-1.5 text-[14.5px] leading-relaxed text-[#5A4A20] dark:text-[#E0D5A8]" style={quicksand}>{prompt.tip}</p>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {/* ── actions ── */}
+      <div className="mt-12 flex flex-wrap items-center justify-center gap-4">
+        <button
+          onClick={onRetry}
+          className="rounded-full bg-transparent border-2 border-[#D5DAE0] dark:border-[#3A5A7A] px-7 py-3 text-[15px] font-extrabold text-[#7A8696] dark:text-[#8AA6C4] cursor-pointer hover:border-[#8A94A0] hover:text-[#4A5568] dark:hover:border-[#5E7A9A] dark:hover:text-[#C4D2E0] transition-colors"
+          style={nunito}
+        >
+          ← Try again
+        </button>
+        <button
+          onClick={onNext}
+          className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
+          style={nunito}
+        >
+          Next review <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -522,6 +797,15 @@ function ArrowIcon({ className }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none">
       <path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function SpeakerIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" />
+      <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
