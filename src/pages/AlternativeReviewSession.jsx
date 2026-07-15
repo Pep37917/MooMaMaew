@@ -336,14 +336,16 @@ function SandboxCard({ prompt, onOpenWord, onFinish, onGiveUp }) {
                     key={cat.id}
                     className="flex items-center gap-3 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-4 py-3 min-h-[68px]"
                   >
-                    <span
-                      className="shrink-0 rounded-full bg-[#8A94A8] dark:bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white dark:text-[#D6E2F0]"
-                      style={quicksand}
-                    >
-                      {cat.category}
-                    </span>
                     {match ? (
                       <>
+                        {/* category tag only pops up once the word behind it is actually typed —
+                            it stays hidden on the grey/teaser states so it never gives the answer away */}
+                        <span
+                          className="shrink-0 rounded-full bg-[#8A94A8] dark:bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white dark:text-[#D6E2F0]"
+                          style={{ ...quicksand, animation: "mmm-pop 0.4s cubic-bezier(.34,1.56,.64,1) both" }}
+                        >
+                          {cat.category}
+                        </span>
                         <span
                           key={`${cat.id}-filled`}
                           className="rounded-xl px-5 py-2 text-[20px] font-black text-white shadow-sm"
