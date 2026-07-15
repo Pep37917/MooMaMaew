@@ -1,4 +1,4 @@
-import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import { useAuth } from "./context/AuthContext.jsx";
 import GlobalStyles from "./components/GlobalStyles.jsx";
 import AuthModal from "./components/AuthModal.jsx";
 import Navbar from "./components/Navbar.jsx";
@@ -27,10 +27,10 @@ function AppRouter() {
 
 export default function LandingPage() {
   return (
-    <AuthProvider>
+    <>
       <GlobalStyles/>
       <AuthModal/>
       <AppRouter/>
-    </AuthProvider>
+    </>
   );
 }

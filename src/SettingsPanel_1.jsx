@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { useTheme } from "./ThemeContext_1.jsx";
+import { useAuth } from "./context/AuthContext.jsx";
 
 export default function SettingsPanel() {
   const [open, setOpen] = useState(false);
   const { theme, festivalMode, toggleTheme, toggleFestival } = useTheme();
+  // Festival Mode is a marketing-page flourish — signed-in users are on the
+  // Dashboard and its subpages, where the lantern/firefly theme doesn't belong.
+  const { user } = useAuth();
 
   return (
     <>
@@ -56,7 +60,7 @@ export default function SettingsPanel() {
 
         {[
           { label: theme === "dark" ? "🌙 Dark Mode" : "☀️ Light Mode", desc: "Switch the vibe", on: theme === "dark", toggle: toggleTheme },
-          { label: "🏮 Festival Mode", desc: "Loy Krathong lanterns & fireflies", on: festivalMode, toggle: toggleFestival },
+          ...(!user ? [{ label: "🏮 Festival Mode", desc: "Loy Krathong lanterns & fireflies", on: festivalMode, toggle: toggleFestival }] : []),
         ].map(row => (
           <div key={row.label} style={{
             display:"flex", justifyContent:"space-between", alignItems:"center",
