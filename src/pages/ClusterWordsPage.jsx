@@ -15,9 +15,10 @@ const TIERS = {
 };
 const tierOf = (mastery) => (mastery === "untouched" || mastery === "learning" ? mastery : "done");
 
-// A gentle 4-step vertical stagger (by index) so the word garden reads as scattered
-// growth rather than a grid — deterministic, so it doesn't jump around on re-render.
-const STAGGER = [4, 34, 14, 44, 24];
+// Fixed bubble size — kept uniform (not scaled by pct) and laid out on a plain grid
+// rather than a scattered/staggered field, so this still holds up once a cluster has
+// far more than a handful of words.
+const BUBBLE_SIZE = 104;
 
 export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
   const cluster = CLUSTERS.find((c) => c.id === clusterId);
@@ -122,9 +123,9 @@ export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) 
           </div>
         </div>
 
-        {/* ── the word garden — an organic scatter of word bubbles, not a grid ── */}
+        {/* ── word list — round mastery-colored bubbles, uniform size, plain wrap ── */}
         {cluster.words.length > 0 ? (
-          <div className="flex flex-wrap items-start justify-center gap-x-6 gap-y-8 px-2">
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-8 px-2">
             {cluster.words.map((w, i) => (
               <WordBubble key={w.id} word={w} index={i} onOpenWord={onOpenWord} />
             ))}
@@ -145,45 +146,38 @@ function WordBubble({ word, index, onOpenWord }) {
   const tier = TIERS[tierOf(word.mastery)];
   const dictValid = !!DICTIONARY[word.id];
 
-  const size = 84 + (word.pct / 100) * 48; // 84px (untouched) → 132px (mastered)
-  const R = size / 2 - 6;
+  const R = BUBBLE_SIZE / 2 - 6;
   const C = 2 * Math.PI * R;
   const offset = C - (word.pct / 100) * C;
-  const lift = STAGGER[index % STAGGER.length];
 
   return (
     <div
       className="flex flex-col items-center gap-2"
-      style={{ marginTop: lift, animation: "mmm-pop 0.5s cubic-bezier(.34,1.56,.64,1) both", animationDelay: `${0.05 + index * 0.05}s` }}
+      style={{ animation: "mmm-fade 0.3s ease both", animationDelay: `${Math.min(index, 12) * 0.02}s` }}
     >
       <button
         onClick={() => dictValid && onOpenWord(word.id)}
         disabled={!dictValid}
         title={dictValid ? `Open “${word.thai}” in the dictionary` : `No dictionary entry for “${word.thai}” yet`}
-        className={`relative flex items-center justify-center rounded-full border-none shrink-0 transition-transform duration-300 ${dictValid ? "cursor-pointer hover:-translate-y-1.5" : "cursor-default"}`}
+        className={`relative flex items-center justify-center rounded-full border-none shrink-0 transition-transform duration-200 ${dictValid ? "cursor-pointer hover:-translate-y-1" : "cursor-default"}`}
         style={{
-          width: size, height: size,
+          width: BUBBLE_SIZE, height: BUBBLE_SIZE,
           backgroundImage: `linear-gradient(160deg, ${tier.from}, ${tier.to})`,
-          boxShadow: `0 8px 22px ${tier.glow}`,
-          animation: "float-soft 5s ease-in-out infinite",
-          animationDelay: `${(index % 5) * 0.4}s`,
+          boxShadow: `0 6px 16px ${tier.glow}`,
         }}
       >
-        <svg viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
-          <circle cx={size / 2} cy={size / 2} r={R} fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="4" />
+        <svg viewBox={`0 0 ${BUBBLE_SIZE} ${BUBBLE_SIZE}`} className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
+          <circle cx={BUBBLE_SIZE / 2} cy={BUBBLE_SIZE / 2} r={R} fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="4" />
           <circle
-            cx={size / 2} cy={size / 2} r={R} fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round"
+            cx={BUBBLE_SIZE / 2} cy={BUBBLE_SIZE / 2} r={R} fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round"
             style={{
               "--ring-len": C, "--ring-off": offset,
               strokeDasharray: C, strokeDashoffset: C,
-              animation: "ring-draw 1s 0.3s cubic-bezier(.34,1,.64,1) forwards",
+              animation: "ring-draw 0.8s 0.15s cubic-bezier(.34,1,.64,1) forwards",
             }}
           />
         </svg>
-        <span
-          className="relative px-2 text-center font-black text-white leading-tight"
-          style={{ ...nunito, fontSize: Math.max(14, size * 0.17) }}
-        >
+        <span className="relative px-2 text-center font-black text-white leading-tight text-[15px]" style={nunito}>
           {word.thai}
         </span>
       </button>
