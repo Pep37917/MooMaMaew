@@ -8,11 +8,10 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 // ── placeholder prompt queue (replace with API fetch) ──
 // e.g. useEffect(() => { fetch("/api/alt-reviews/next").then(r => r.json()).then(setPrompt) }, [])
 // `art` keys into ART below — swap for real image URLs once the backend serves them.
-// `words` are the sentence's target *categories* (noun/adjective/slang…), built one at a
-// time in order — each has a pool of `accepted` words, any one of which satisfies that
-// slot, so e.g. either "green" or "big" fills the Adjective box. The user submits a word
-// per category (see SandboxCard); the next category only becomes active once the current
-// one is answered correctly.
+// `words` groups the prompt's recognized vocabulary by *word type* (noun/adjective/
+// slang…) purely for labeling — the description itself is freestyle. Whichever of a
+// group's `accepted` words shows up anywhere in what the user types gets picked up and
+// tagged with that word type; there's no required word, count, or order.
 const PROMPTS = [
   {
     id: "turtle",
@@ -110,8 +109,9 @@ export default function AlternativeReviewSession({
 }) {
   const { user } = useAuth();
   const [dictId, setDictId] = useState(null);
-  // Once the user submits (or gives up), the evaluation view takes over:
-  // { sentence, matched: [word|null per category], gaveUp }
+  // Once the user submits, the evaluation view takes over:
+  // { sentence, matched: [{id, thai, en, category, color}, …] } — matched is whichever
+  // recognized vocabulary words turned up in the freestyle sentence, in the order typed.
   const [result, setResult] = useState(null);
   const prompt = PROMPTS[0];
 
@@ -146,20 +146,16 @@ export default function AlternativeReviewSession({
           </div>
         </header>
 
-        {/* key on prompt id → all sentence/tracker state resets when the queue advances.
-            The sandbox stays mounted (hidden) behind the evaluation view so "Try again"
-            brings the typed sentence back untouched. */}
-        <div className={result ? "hidden" : ""}>
+        {/* No going back to edit a submitted attempt — once results are in, the sandbox
+            fully unmounts (not just hides), so "Next review" always opens a clean slate. */}
+        {!result ? (
           <SandboxCard key={prompt.id} prompt={prompt} onOpenWord={setDictId} onComplete={setResult} />
-        </div>
-
-        {result && (
+        ) : (
           <ResultView
             prompt={prompt}
             result={result}
             onOpenWord={setDictId}
-            onRetry={() => setResult(null)}
-            onNext={onNextReview}
+            onNext={() => { setResult(null); onNextReview(); }}
           />
         )}
       </div>
@@ -170,20 +166,14 @@ export default function AlternativeReviewSession({
 }
 
 function SandboxCard({ prompt, onOpenWord, onComplete }) {
-  const [value, setValue] = useState(""); // the word currently being typed for the active box
-  const [filled, setFilled] = useState(() => prompt.words.map(() => null)); // submitted word per category, in order
-  const [activeIndex, setActiveIndex] = useState(0); // which category box is open for submission
-  const [shake, setShake] = useState(false); // wrong-answer feedback on the active box
+  const [value, setValue] = useState(""); // the freestyle sentence in progress
   const [showKeyboard, setShowKeyboard] = useState(true);
   const [litKey, setLitKey] = useState(null);
   const [shiftLock, setShiftLock] = useState(false); // sticky — tapped ⇧ on screen
   const [shiftHeld, setShiftHeld] = useState(false); // momentary — physical Shift held
   const inputRef = useRef(null);
   const flashTimer = useRef(null);
-  const shakeTimer = useRef(null);
   const shifted = shiftLock || shiftHeld;
-  const allMatched = filled.every(Boolean);
-  const activeCategory = prompt.words[activeIndex];
 
   // Briefly light up the on-screen key matching the character just typed/clicked.
   const flash = (ch) => {
@@ -247,28 +237,15 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
     if (e.key === "Shift") setShiftHeld(false);
   };
 
-  // One word, one box: the typed word must exactly match one of the active category's
-  // accepted words. A hit locks that box and opens the next one; a miss just shakes —
-  // the user can't skip ahead, so the sentence always builds Noun → Adjective → Slang.
-  const submitWord = (e) => {
-    e?.preventDefault();
-    const val = value.trim();
-    if (!val || allMatched) return;
-    const hit = activeCategory.accepted.find((w) => w.thai === val);
-    if (hit) {
-      setFilled((f) => f.map((w, i) => (i === activeIndex ? hit : w)));
-      setActiveIndex((i) => i + 1);
-      setValue("");
-    } else {
-      setShake(true);
-      clearTimeout(shakeTimer.current);
-      shakeTimer.current = setTimeout(() => setShake(false), 500);
-    }
-  };
+  // Freestyle detection: any recognized vocabulary word that shows up anywhere in the
+  // sentence gets picked up, tagged with its word type, and listed in the order it was
+  // typed — there's no required word, count, or order to satisfy.
+  const usedWords = prompt.words
+    .flatMap((cat) => cat.accepted.filter((w) => value.includes(w.thai)).map((w) => ({ ...w, category: cat.category, color: cat.color })))
+    .map((w) => ({ ...w, index: value.indexOf(w.thai) }))
+    .sort((a, b) => a.index - b.index);
 
-  // Include whatever's still in the box (an unsubmitted attempt) so giving up mid-word
-  // doesn't silently drop it from the result page's display.
-  const buildSentence = () => filled.map((w) => w?.thai ?? "").join("") + (allMatched ? "" : value.trim());
+  const canSubmit = value.trim().length > 0;
 
   return (
     <>
@@ -286,100 +263,73 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
             <h2 className="m-0 mb-2 text-center text-[clamp(22px,3.2vw,30px)] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
               How would you describe this image?
             </h2>
+            <p className="m-0 mb-5 text-center text-[14px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+              Write freely in Thai — use as much vocabulary as you can.
+            </p>
 
-            {!allMatched ? (
-              <>
-                <p className="m-0 mb-5 text-center text-[15px] font-extrabold" style={{ ...quicksand, color: activeCategory.color }}>
-                  Type a {activeCategory.category} in Thai
-                </p>
+            <input
+              ref={inputRef}
+              autoFocus
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={onKeyDown}
+              onKeyUp={onKeyUp}
+              placeholder="Describe it in Thai…"
+              className="w-full max-w-[560px] mx-auto block rounded-2xl border-2 border-[#E2E8F0] dark:border-[#243A56] bg-[#F7F9FA] dark:bg-[#0F1E35] outline-none focus:border-[#7BC74D] transition-colors px-6 py-4 text-[18px] text-center text-[#2D3748] dark:text-[#E8F0F8] placeholder:text-[#A5B0BC] dark:placeholder:text-[#5E7290]"
+              style={quicksand}
+            />
 
-                <form onSubmit={submitWord} className="max-w-[560px] mx-auto">
-                  <div
-                    className={`flex items-stretch gap-3 rounded-2xl border-2 bg-[#F7F9FA] dark:bg-[#0F1E35] overflow-hidden transition-colors focus-within:border-[#7BC74D] ${shake ? "border-[#F0A79F] animate-[mmm-shake_0.4s_ease]" : "border-[#E2E8F0] dark:border-[#243A56]"}`}
-                  >
-                    <input
-                      ref={inputRef}
-                      autoFocus
-                      value={value}
-                      onChange={(e) => setValue(e.target.value)}
-                      onKeyDown={onKeyDown}
-                      onKeyUp={onKeyUp}
-                      placeholder={`Type the ${activeCategory.category.toLowerCase()}…`}
-                      className="flex-1 bg-transparent border-none outline-none px-6 py-4 text-[18px] text-center text-[#2D3748] dark:text-[#E8F0F8] placeholder:text-[#A5B0BC] dark:placeholder:text-[#5E7290]"
-                      style={quicksand}
-                    />
-                    <button
-                      type="submit"
-                      disabled={!value.trim()}
-                      className="shrink-0 px-6 my-2 mr-2 rounded-xl bg-[#4E9A46] disabled:bg-[#B9C9A8] text-white text-[15px] font-extrabold cursor-pointer disabled:cursor-not-allowed border-none transition-colors hover:bg-[#3E7A2E]"
-                      style={nunito}
-                    >
-                      Check
-                    </button>
-                  </div>
-                </form>
+            {/* keyboard header + toggle */}
+            <div className="flex items-center justify-between mt-7 mb-2.5 max-w-[720px] mx-auto">
+              <p className="m-0 text-[13px] font-bold text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                Thai keyboard — tap a key or type on yours, it types Thai and lights up as you go
+              </p>
+              <button
+                onClick={() => setShowKeyboard((s) => !s)}
+                className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer text-[13px] font-bold text-[#7A8696] dark:text-[#8AA6C4] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
+                style={quicksand}
+              >
+                <KeyboardIcon className="w-5 h-5" />
+                {showKeyboard ? "Hide" : "Show"}
+              </button>
+            </div>
 
-                {/* keyboard header + toggle */}
-                <div className="flex items-center justify-between mt-7 mb-2.5 max-w-[720px] mx-auto">
-                  <p className="m-0 text-[13px] font-bold text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-                    Thai keyboard — tap a key or type on yours, it types Thai and lights up as you go
-                  </p>
-                  <button
-                    onClick={() => setShowKeyboard((s) => !s)}
-                    className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer text-[13px] font-bold text-[#7A8696] dark:text-[#8AA6C4] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
-                    style={quicksand}
-                  >
-                    <KeyboardIcon className="w-5 h-5" />
-                    {showKeyboard ? "Hide" : "Show"}
-                  </button>
-                </div>
-
-                {showKeyboard && (
-                  <div
-                    className="max-w-[720px] mx-auto rounded-2xl bg-[#EDEFF2] dark:bg-white/5 border border-[#E2E8F0] dark:border-[#243A56] p-2.5 flex flex-col gap-1.5"
-                    style={{ animation: "mmm-rise 0.4s ease both" }}
-                  >
-                    {KEY_ROWS.map((row, r) => (
-                      <div key={r} className="flex gap-1.5">
-                        {r === 3 ? (
-                          <ShiftKey active={shifted} onPress={() => setShiftLock((s) => !s)} />
-                        ) : (
-                          ROW_SPACERS[r].l > 0 && <Spacer flex={ROW_SPACERS[r].l} />
-                        )}
-                        {row.map((k) => (
-                          <Key
-                            key={k.code}
-                            lit={litKey === k.n || litKey === k.s}
-                            onPress={(e) => pressKey(shifted || e.shiftKey ? k.s : k.n)}
-                            label={keycap(shifted ? k.s : k.n)}
-                            shiftLabel={keycap(shifted ? k.n : k.s)}
-                          />
-                        ))}
-                        {r === 0 ? (
-                          <Key wide={1.4} lit={litKey === "⌫"} label="⌫" onPress={backspace} />
-                        ) : r === 3 ? (
-                          <ShiftKey active={shifted} onPress={() => setShiftLock((s) => !s)} />
-                        ) : (
-                          ROW_SPACERS[r].r > 0 && <Spacer flex={ROW_SPACERS[r].r} />
-                        )}
-                      </div>
+            {showKeyboard && (
+              <div
+                className="max-w-[720px] mx-auto rounded-2xl bg-[#EDEFF2] dark:bg-white/5 border border-[#E2E8F0] dark:border-[#243A56] p-2.5 flex flex-col gap-1.5"
+                style={{ animation: "mmm-rise 0.4s ease both" }}
+              >
+                {KEY_ROWS.map((row, r) => (
+                  <div key={r} className="flex gap-1.5">
+                    {r === 3 ? (
+                      <ShiftKey active={shifted} onPress={() => setShiftLock((s) => !s)} />
+                    ) : (
+                      ROW_SPACERS[r].l > 0 && <Spacer flex={ROW_SPACERS[r].l} />
+                    )}
+                    {row.map((k) => (
+                      <Key
+                        key={k.code}
+                        lit={litKey === k.n || litKey === k.s}
+                        onPress={(e) => pressKey(shifted || e.shiftKey ? k.s : k.n)}
+                        label={keycap(shifted ? k.s : k.n)}
+                        shiftLabel={keycap(shifted ? k.n : k.s)}
+                      />
                     ))}
-                    {/* bottom row: space bar */}
-                    <div className="flex gap-1.5">
-                      <Spacer flex={2.2} />
-                      <Key wide={5.5} lit={litKey === " "} label="space" small onPress={() => pressKey(" ")} />
-                      <Spacer flex={2.2} />
-                    </div>
+                    {r === 0 ? (
+                      <Key wide={1.4} lit={litKey === "⌫"} label="⌫" onPress={backspace} />
+                    ) : r === 3 ? (
+                      <ShiftKey active={shifted} onPress={() => setShiftLock((s) => !s)} />
+                    ) : (
+                      ROW_SPACERS[r].r > 0 && <Spacer flex={ROW_SPACERS[r].r} />
+                    )}
                   </div>
-                )}
-              </>
-            ) : (
-              <div className="flex flex-col items-center justify-center gap-3 py-16 text-center" style={{ animation: "mmm-rise 0.4s ease both" }}>
-                <span className="text-[48px]" aria-hidden="true">🎉</span>
-                <p className="m-0 text-[20px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>All words submitted!</p>
-                <p className="m-0 text-[15px] text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>
-                  Check your sentence on the right, then see your results.
-                </p>
+                ))}
+                {/* bottom row: space bar */}
+                <div className="flex gap-1.5">
+                  <Spacer flex={2.2} />
+                  <Key wide={5.5} lit={litKey === " "} label="space" small onPress={() => pressKey(" ")} />
+                  <Spacer flex={2.2} />
+                </div>
               </div>
             )}
           </section>
@@ -398,98 +348,70 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
                 Your words
               </h3>
               <span className="ml-auto text-[15px] font-extrabold text-[#7A8696] dark:text-[#8AA6C4]" style={nunito}>
-                {filled.filter(Boolean).length}/{prompt.words.length}
+                {usedWords.length} found
               </span>
             </div>
 
-            <div className="flex flex-col gap-4">
-              {prompt.words.map((cat, i) => {
-                const word = filled[i];
-                const isActive = i === activeIndex && !word;
-                const isUpcoming = i > activeIndex;
-                const dictValid = word && !!DICTIONARY[word.id];
-                return (
-                  <div
-                    key={cat.id}
-                    className="flex items-center gap-3 rounded-2xl border-2 bg-[#F0F3F6] dark:bg-[#0F1E35] px-4 py-3 min-h-[68px] transition-all duration-300"
-                    style={{
-                      borderColor: isActive ? cat.color : "transparent",
-                      boxShadow: isActive ? `0 0 0 4px ${cat.color}22` : "none",
-                    }}
-                  >
-                    {/* category tag is always visible — the flow is fill-in-the-blank now,
-                        so the user needs to know what's expected in every box up front */}
-                    <span
-                      className="shrink-0 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white transition-opacity duration-300"
-                      style={{ ...quicksand, background: word || isActive ? cat.color : "#8A94A8", opacity: isUpcoming ? 0.5 : 1 }}
+            {usedWords.length > 0 ? (
+              <div className="flex flex-col gap-4">
+                {usedWords.map((w) => {
+                  const dictValid = !!DICTIONARY[w.id];
+                  return (
+                    <div
+                      key={w.id}
+                      className="flex items-center gap-3 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-4 py-3 min-h-[68px]"
+                      style={{ animation: "mmm-pop 0.4s cubic-bezier(.34,1.56,.64,1) both" }}
                     >
-                      {cat.category}
-                    </span>
-
-                    {word ? (
-                      <>
-                        <span
-                          className="rounded-xl px-5 py-2 text-[20px] font-black text-white shadow-sm"
-                          style={{ ...nunito, background: cat.color, animation: "mmm-pop 0.45s cubic-bezier(.34,1.56,.64,1) both" }}
-                        >
-                          {word.thai}
-                        </span>
-                        <span className="text-[17px] font-bold text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
-                          {word.en}
-                        </span>
-                        <button
-                          onClick={() => dictValid && onOpenWord(word.id)}
-                          disabled={!dictValid}
-                          title={dictValid ? `Open “${word.thai}” in the dictionary` : `No dictionary entry for “${word.thai}” yet`}
-                          aria-label={`Open ${word.en} in the dictionary`}
-                          className={`ml-auto flex items-center justify-center w-10 h-10 rounded-full border-none shadow-sm transition-transform duration-200 ${
-                            dictValid
-                              ? "bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] cursor-pointer hover:translate-x-1"
-                              : "bg-[#D5DAE0] dark:bg-white/10 text-white/70 dark:text-white/30 cursor-not-allowed"
-                          }`}
-                        >
-                          <ArrowIcon className="w-5 h-5" />
-                        </button>
-                      </>
-                    ) : isActive ? (
-                      <span className="flex items-center gap-2 text-[14px] italic text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
-                        <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: cat.color }} aria-hidden="true" />
-                        Type it on the left
+                      <span
+                        className="shrink-0 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white"
+                        style={{ ...quicksand, background: w.color }}
+                      >
+                        {w.category}
                       </span>
-                    ) : (
-                      <span className="rounded-xl w-24 h-10 bg-[#E2E8ED] dark:bg-white/10 opacity-60" aria-hidden="true" />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {allMatched ? (
-              <div className="mt-7 flex flex-col items-center gap-4" style={{ animation: "mmm-rise 0.45s ease both" }}>
-                <p className="m-0 text-[16px] font-extrabold text-[#3E7A2E] dark:text-[#A8E06C] text-center" style={nunito}>
-                  🎉 You used every word — nicely done!
-                </p>
-                <button
-                  onClick={() => onComplete({ sentence: buildSentence(), matched: filled, gaveUp: false })}
-                  className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
-                  style={nunito}
-                >
-                  See my results <span aria-hidden="true">→</span>
-                </button>
+                      <span
+                        className="rounded-xl px-5 py-2 text-[20px] font-black text-white shadow-sm"
+                        style={{ ...nunito, background: w.color }}
+                      >
+                        {w.thai}
+                      </span>
+                      <span className="text-[17px] font-bold text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
+                        {w.en}
+                      </span>
+                      <button
+                        onClick={() => dictValid && onOpenWord(w.id)}
+                        disabled={!dictValid}
+                        title={dictValid ? `Open “${w.thai}” in the dictionary` : `No dictionary entry for “${w.thai}” yet`}
+                        aria-label={`Open ${w.en} in the dictionary`}
+                        className={`ml-auto flex items-center justify-center w-10 h-10 rounded-full border-none shadow-sm transition-transform duration-200 ${
+                          dictValid
+                            ? "bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] cursor-pointer hover:translate-x-1"
+                            : "bg-[#D5DAE0] dark:bg-white/10 text-white/70 dark:text-white/30 cursor-not-allowed"
+                        }`}
+                      >
+                        <ArrowIcon className="w-5 h-5" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
-              // escape hatch: stuck users skip straight to the answer reveal — this is the
-              // only way to reach results before every box is filled
-              <div className="mt-7 flex justify-center">
-                <button
-                  onClick={() => onComplete({ sentence: buildSentence(), matched: filled, gaveUp: true })}
-                  className="rounded-full bg-transparent border-2 border-[#D5DAE0] dark:border-[#3A5A7A] px-6 py-2.5 text-[14px] font-extrabold text-[#7A8696] dark:text-[#8AA6C4] cursor-pointer hover:border-[#8A94A0] hover:text-[#4A5568] dark:hover:border-[#5E7A9A] dark:hover:text-[#C4D2E0] transition-colors"
-                  style={nunito}
-                >
-                  Finish for now — show me the answer
-                </button>
+              <div className="rounded-2xl border-2 border-dashed border-[#D5DAE0] dark:border-[#3A5A7A] px-4 py-8 text-center">
+                <p className="m-0 text-[14px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                  Start typing — recognized words will show up here as you go.
+                </p>
               </div>
             )}
+
+            <div className="mt-7 flex justify-center">
+              <button
+                onClick={() => onComplete({ sentence: value, matched: usedWords })}
+                disabled={!canSubmit}
+                className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                style={nunito}
+              >
+                See my results <span aria-hidden="true">→</span>
+              </button>
+            </div>
           </aside>
         </div>
       </div>
@@ -513,32 +435,14 @@ function highlightSegments(sentence, positioned) {
   return segs;
 }
 
-function ResultView({ prompt, result, onOpenWord, onRetry, onNext }) {
-  const { sentence, matched, gaveUp } = result;
-  const total = prompt.words.length;
-  const usedCount = matched.filter(Boolean).length;
+function ResultView({ prompt, result, onOpenWord, onNext }) {
+  const { sentence, matched } = result;
+  const usedCount = matched.length;
+  const positioned = matched.map((m) => ({ ...m, index: sentence.indexOf(m.thai) }));
 
-  // Position each matched word in the sentence; category order is already the
-  // expected order (Noun → Adjective → Slang), so ascending indices = correct order.
-  const positioned = matched.map((m, i) =>
-    m ? { ...m, color: prompt.words[i].color, category: prompt.words[i].category, index: sentence.indexOf(m.thai) } : null
-  );
-  const idxs = positioned.filter(Boolean).map((p) => p.index);
-  const orderKnown = idxs.length >= 2;
-  const orderCorrect = orderKnown && idxs.every((p, i) => i === 0 || idxs[i - 1] <= p);
-  const expectedOrder = prompt.words.map((w) => w.category).join(" → ");
-
-  const perfect = !gaveUp && usedCount === total && (!orderKnown || orderCorrect);
-  const verdict = gaveUp
-    ? { icon: "💡", title: "No worries — here's the breakdown", sub: "Study the pieces below, then give it another go." }
-    : perfect
-      ? { icon: "🎉", title: "สุดยอด! Excellent sentence!", sub: "Every word in place and in the right order." }
-      : usedCount === total
-        ? { icon: "✍️", title: "All words used — check the order", sub: `Thai usually goes ${expectedOrder}.` }
-        : { icon: "🌱", title: "Nice try — a few pieces missing", sub: "Compare with the solutions below and try again." };
-
-  const userOrder = positioned.filter(Boolean).sort((a, b) => a.index - b.index);
-  const missing = prompt.words.filter((_, i) => !matched[i]);
+  const verdict = usedCount === 0
+    ? { icon: "🌱", title: "Nice try — no recognized words yet", sub: "Check the example sentences below for inspiration, then try again." }
+    : { icon: "🎉", title: "Nice description!", sub: `You used ${usedCount} recognized word${usedCount === 1 ? "" : "s"} — see the breakdown below.` };
 
   return (
     <div className="relative z-10 mx-auto max-w-[1280px] px-6 lg:px-10 pt-6 pb-16">
@@ -575,38 +479,37 @@ function ResultView({ prompt, result, onOpenWord, onRetry, onNext }) {
               Your answer
             </h3>
             <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border-2 border-[#E2E8F0] dark:border-[#243A56] px-6 py-5 text-center">
-              {sentence.trim() ? (
-                <p className="m-0 text-[24px] leading-relaxed text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
-                  {highlightSegments(sentence, positioned).map((seg, i) =>
-                    seg.color ? (
-                      <mark key={i} className="rounded-lg px-1.5 py-0.5 text-white font-bold" style={{ background: seg.color }}>
-                        {seg.text}
-                      </mark>
-                    ) : (
-                      <span key={i}>{seg.text}</span>
-                    )
-                  )}
-                </p>
-              ) : (
-                <p className="m-0 text-[16px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-                  You skipped this one — no sentence yet.
-                </p>
-              )}
+              <p className="m-0 text-[24px] leading-relaxed text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
+                {highlightSegments(sentence, positioned).map((seg, i) =>
+                  seg.color ? (
+                    <mark key={i} className="rounded-lg px-1.5 py-0.5 text-white font-bold" style={{ background: seg.color }}>
+                      {seg.text}
+                    </mark>
+                  ) : (
+                    <span key={i}>{seg.text}</span>
+                  )
+                )}
+              </p>
             </div>
           </div>
 
           <div>
-            <h3 className="m-0 mb-3 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
-              Sentence composition
-            </h3>
-            <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border-2 border-[#E2E8F0] dark:border-[#243A56] px-6 py-5">
-              <div className="flex flex-wrap items-center gap-3">
-                {userOrder.map((p, i) => {
-                  const dictValid = !!DICTIONARY[p.id];
-                  return (
-                    <span key={p.id} className="flex items-center gap-3">
-                      {i > 0 && <span className="text-[20px] font-black text-[#B9C4D2] dark:text-[#3A5A7A]" aria-hidden="true">→</span>}
+            <div className="flex items-baseline gap-2.5 mb-3">
+              <h3 className="m-0 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+                Word Composition
+              </h3>
+              <span className="text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                ({usedCount} recognized)
+              </span>
+            </div>
+            {usedCount > 0 ? (
+              <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border-2 border-[#E2E8F0] dark:border-[#243A56] px-6 py-5">
+                <div className="flex flex-wrap items-center gap-3">
+                  {positioned.map((p, i) => {
+                    const dictValid = !!DICTIONARY[p.id];
+                    return (
                       <button
+                        key={p.id}
                         onClick={() => dictValid && onOpenWord(p.id)}
                         disabled={!dictValid}
                         title={dictValid ? `Open “${p.thai}” in the dictionary` : `No dictionary entry for “${p.thai}” yet`}
@@ -618,83 +521,25 @@ function ResultView({ prompt, result, onOpenWord, onRetry, onNext }) {
                         <span className="text-[18px] font-black leading-none" style={nunito}>{p.thai}</span>
                         <span className="text-[10px] font-bold uppercase tracking-wide opacity-90" style={quicksand}>{p.category}</span>
                       </button>
-                    </span>
-                  );
-                })}
-                {missing.map((cat) => (
-                  <span key={cat.id} className="flex items-center gap-3">
-                    {(userOrder.length > 0 || missing.indexOf(cat) > 0) && (
-                      <span className="text-[20px] font-black text-[#B9C4D2] dark:text-[#3A5A7A]" aria-hidden="true">→</span>
-                    )}
-                    <span
-                      className="flex flex-col items-center gap-0.5 rounded-xl px-4 py-2 border-2 border-dashed border-[#C4CEDA] dark:border-[#3A5A7A] text-[#8A94A0] dark:text-[#7A8CA0]"
-                    >
-                      <span className="text-[18px] font-black leading-none" style={nunito}>?</span>
-                      <span className="text-[10px] font-bold uppercase tracking-wide" style={quicksand}>{cat.category}</span>
-                    </span>
-                  </span>
-                ))}
+                    );
+                  })}
+                </div>
               </div>
-
-              <div className={`mt-5 flex items-center gap-2.5 rounded-xl px-4 py-3 ${
-                !orderKnown
-                  ? "bg-[#EDEFF2] dark:bg-white/5"
-                  : orderCorrect
-                    ? "bg-[#EBF7DC] dark:bg-[#16260E]"
-                    : "bg-[#FCECEA] dark:bg-[#2A1512]"
-              }`}>
-                <span className={`flex items-center justify-center w-6 h-6 rounded-full shrink-0 text-white text-[13px] font-black ${
-                  !orderKnown ? "bg-[#8A94A0]" : orderCorrect ? "bg-[#4E9A46]" : "bg-[#D9534F]"
-                }`} aria-hidden="true">
-                  {!orderKnown ? "–" : orderCorrect ? "✓" : "✗"}
-                </span>
-                <p className={`m-0 text-[14px] font-bold ${
-                  !orderKnown
-                    ? "text-[#5A6A70] dark:text-[#9FB6C0]"
-                    : orderCorrect
-                      ? "text-[#2E6A22] dark:text-[#A8E06C]"
-                      : "text-[#A33530] dark:text-[#F0A79F]"
-                }`} style={quicksand}>
-                  {!orderKnown
-                    ? `Use at least two words to check the order (${expectedOrder}).`
-                    : orderCorrect
-                      ? `Word order matches ${expectedOrder} — nice structure!`
-                      : `Check the order — Thai usually goes ${expectedOrder}.`}
+            ) : (
+              <div className="rounded-2xl border-2 border-dashed border-[#C4CEDA] dark:border-[#3A5A7A] px-6 py-6 text-center">
+                <p className="m-0 text-[14px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                  No recognized vocabulary words in your sentence — check the example sentences for inspiration.
                 </p>
               </div>
-            </div>
+            )}
           </div>
         </section>
 
-        {/* ── right: score tiles + model answers ── */}
+        {/* ── right: model answers + tip ── */}
         <aside className="flex flex-col gap-8" style={{ animation: "mmm-rise 0.5s 0.2s ease both" }}>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-4">
-              <span className="flex items-center justify-center w-10 h-10 rounded-xl text-[18px] shadow-sm bg-linear-to-br from-[#8FD46A] to-[#4E9A46]" aria-hidden="true">📝</span>
-              <p className="m-0 mt-3 text-[26px] font-black leading-none text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
-                {usedCount}<span className="text-[15px] font-extrabold text-[#8A94A0]">/{total}</span>
-              </p>
-              <p className="m-0 mt-1 text-[12.5px] font-bold text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>Words used</p>
-              <div className="mt-2.5 h-2 rounded-full bg-[#E2E8ED] dark:bg-white/10 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-linear-to-r from-[#8FD46A] to-[#4E9A46] transition-[width] duration-700 ease-out"
-                  style={{ width: `${(usedCount / total) * 100}%` }}
-                />
-              </div>
-            </div>
-            <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-4">
-              <span className="flex items-center justify-center w-10 h-10 rounded-xl text-[18px] shadow-sm bg-linear-to-br from-[#7EC8E3] to-[#3E7EC9]" aria-hidden="true">🔀</span>
-              <p className="m-0 mt-3 text-[26px] font-black leading-none" style={{ ...nunito, color: !orderKnown ? "#8A94A0" : orderCorrect ? "#4E9A46" : "#D9534F" }}>
-                {!orderKnown ? "—" : orderCorrect ? "✓" : "✗"}
-              </p>
-              <p className="m-0 mt-1 text-[12.5px] font-bold text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>Word order</p>
-              <p className="m-0 mt-2.5 text-[11px] text-[#8A94A0] dark:text-[#7A8CA0] leading-snug" style={quicksand}>{expectedOrder}</p>
-            </div>
-          </div>
-
           <div>
             <h3 className="m-0 mb-3 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
-              Alternative solutions
+              Example Sentences
             </h3>
             <div className="flex flex-col gap-3">
               {prompt.solutions.map((s, i) => (
@@ -729,14 +574,7 @@ function ResultView({ prompt, result, onOpenWord, onRetry, onNext }) {
       </div>
 
       {/* ── actions ── */}
-      <div className="mt-12 flex flex-wrap items-center justify-center gap-4">
-        <button
-          onClick={onRetry}
-          className="rounded-full bg-transparent border-2 border-[#D5DAE0] dark:border-[#3A5A7A] px-7 py-3 text-[15px] font-extrabold text-[#7A8696] dark:text-[#8AA6C4] cursor-pointer hover:border-[#8A94A0] hover:text-[#4A5568] dark:hover:border-[#5E7A9A] dark:hover:text-[#C4D2E0] transition-colors"
-          style={nunito}
-        >
-          ← Try again
-        </button>
+      <div className="mt-12 flex justify-center">
         <button
           onClick={onNext}
           className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
