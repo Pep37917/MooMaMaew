@@ -1,3 +1,4 @@
+import { useState } from "react";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import { CLUSTERS } from "../data/clusters.js";
 import { DICTIONARY } from "./DictionaryPage.jsx";
@@ -6,31 +7,38 @@ const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
 // Three visual tiers cover four mastery values — sunsetted and mastered share the
-// "done" color here (this page is a cluster overview, not the per-word detail badge
-// on DictionaryPage, which keeps them visually distinct).
+// "Sunsetted" tier here (this page is a cluster overview, not the per-word detail
+// badge on DictionaryPage, which keeps them visually distinct).
 const TIERS = {
-  untouched: { label: "Untouched", from: "#C3CBD6", to: "#9AA4B0", glow: "rgba(154,164,176,0.35)" },
-  learning:  { label: "Learning",  from: "#7EC8E3", to: "#3E7EC9", glow: "rgba(62,126,201,0.4)" },
-  done:      { label: "Sunsetted & Mastered", from: "#F7CE86", to: "#E8853E", glow: "rgba(232,133,62,0.4)" },
+  learning:  { label: "Learning",  from: "#7EC8E3", to: "#3E7EC9" },
+  sunsetted: { label: "Sunsetted", from: "#F7CE86", to: "#E8853E" },
+  untouched: { label: "Untouched", from: "#C3CBD6", to: "#9AA4B0" },
 };
-const tierOf = (mastery) => (mastery === "untouched" || mastery === "learning" ? mastery : "done");
+const tierOf = (mastery) => (mastery === "learning" || mastery === "untouched" ? mastery : "sunsetted");
 
-// Fixed bubble size — kept uniform (not scaled by pct) and laid out on a plain grid
-// rather than a scattered/staggered field, so this still holds up once a cluster has
-// far more than a handful of words.
-const BUBBLE_SIZE = 104;
+// Clusters you can't open from the orb field (no unlock yet) are skipped when paging
+// with the arrows too — there's nothing meaningful to show for them.
+const openClusters = CLUSTERS.filter((c) => c.status !== "locked");
 
 export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
-  const cluster = CLUSTERS.find((c) => c.id === clusterId);
+  const [currentId, setCurrentId] = useState(clusterId);
+  const cluster = CLUSTERS.find((c) => c.id === currentId);
 
   if (!cluster) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-[#FBFCF9] dark:bg-[#0A1424]" style={quicksand}>
-        <p className="text-[#7A8696] dark:text-[#8AA6C4]">No cluster found for “{clusterId}”.</p>
+        <p className="text-[#7A8696] dark:text-[#8AA6C4]">No cluster found for “{currentId}”.</p>
         <button onClick={onBack} className="rounded-full bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-6 py-2.5 text-[14px] font-bold border-none cursor-pointer" style={nunito}>Back</button>
       </div>
     );
   }
+
+  const step = (dir) => {
+    const idx = openClusters.findIndex((c) => c.id === currentId);
+    if (idx === -1) return;
+    const next = openClusters[(idx + dir + openClusters.length) % openClusters.length];
+    setCurrentId(next.id);
+  };
 
   const counts = cluster.words.reduce((acc, w) => {
     const t = tierOf(w.mastery);
@@ -61,12 +69,13 @@ export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) 
           <span aria-hidden="true" className="text-[18px] leading-none">‹</span> Back
         </button>
 
-        {/* ── title + overall progress ── */}
+        {/* ── title, mastery legend, overall progress ── */}
         <div
+          key={cluster.id}
           className="relative rounded-[28px] overflow-hidden px-7 py-6 mb-8 transition-colors duration-300"
-          style={{ backgroundImage: `linear-gradient(120deg, ${cluster.accent.from}26, ${cluster.accent.to}1A)` }}
+          style={{ backgroundImage: `linear-gradient(120deg, ${cluster.accent.from}26, ${cluster.accent.to}1A)`, animation: "mmm-fade 0.3s ease both" }}
         >
-          <div className="flex items-center gap-4 flex-wrap mb-4">
+          <div className="flex items-center gap-4 flex-wrap mb-3">
             <span
               className="flex items-center justify-center w-16 h-16 rounded-3xl text-[30px] shadow-sm shrink-0"
               style={{ backgroundImage: `linear-gradient(160deg, ${cluster.accent.from}, ${cluster.accent.to})` }}
@@ -90,15 +99,8 @@ export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) 
             </span>
           </div>
 
-          <div className="h-3 rounded-full bg-white/60 dark:bg-white/10 overflow-hidden mb-5">
-            <div
-              className="h-full rounded-full transition-[width] duration-700 ease-out"
-              style={{ width: `${cluster.pct}%`, backgroundImage: `linear-gradient(to right, ${cluster.accent.from}, ${cluster.accent.to})` }}
-            />
-          </div>
-
-          {/* ── mastery legend, with real counts ── */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          {/* ── mastery legend, with real counts — right by the title ── */}
+          <div className="flex flex-wrap items-center gap-2.5 mb-5">
             {Object.entries(TIERS).map(([key, tier]) => (
               <span
                 key={key}
@@ -121,71 +123,90 @@ export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) 
               </span>
             ))}
           </div>
+
+          <div className="h-3 rounded-full bg-white/60 dark:bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full transition-[width] duration-700 ease-out"
+              style={{ width: `${cluster.pct}%`, backgroundImage: `linear-gradient(to right, ${cluster.accent.from}, ${cluster.accent.to})` }}
+            />
+          </div>
         </div>
 
-        {/* ── word list — round mastery-colored bubbles, uniform size, plain wrap ── */}
-        {cluster.words.length > 0 ? (
-          <div className="flex flex-wrap justify-center gap-x-6 gap-y-8 px-2">
-            {cluster.words.map((w, i) => (
-              <WordBubble key={w.id} word={w} index={i} onOpenWord={onOpenWord} />
-            ))}
+        {/* ── word list, flanked by prev/next-cluster arrows ── */}
+        <div className="flex items-center gap-3 sm:gap-6">
+          <ChevronButton direction="prev" onPress={() => step(-1)} clusterName={openClusters[(openClusters.findIndex((c) => c.id === currentId) - 1 + openClusters.length) % openClusters.length]?.name} />
+
+          <div className="flex-1 min-w-0">
+            {cluster.words.length > 0 ? (
+              <div key={cluster.id} className="flex flex-wrap justify-center gap-4">
+                {cluster.words.map((w) => (
+                  <WordBox key={w.id} word={w} onOpenWord={onOpenWord} />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-[28px] border-2 border-dashed border-[#D5DAE0] dark:border-[#3A5A7A] px-6 py-16 text-center">
+                <p className="m-0 text-[15px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                  This cluster hasn&rsquo;t unlocked any words yet.
+                </p>
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="rounded-[28px] border-2 border-dashed border-[#D5DAE0] dark:border-[#3A5A7A] px-6 py-16 text-center">
-            <p className="m-0 text-[15px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-              This cluster hasn&rsquo;t unlocked any words yet.
-            </p>
-          </div>
-        )}
+
+          <ChevronButton direction="next" onPress={() => step(1)} clusterName={openClusters[(openClusters.findIndex((c) => c.id === currentId) + 1) % openClusters.length]?.name} />
+        </div>
       </div>
     </div>
   );
 }
 
-function WordBubble({ word, index, onOpenWord }) {
+function WordBox({ word, onOpenWord }) {
   const tier = TIERS[tierOf(word.mastery)];
   const dictValid = !!DICTIONARY[word.id];
 
-  const R = BUBBLE_SIZE / 2 - 6;
-  const C = 2 * Math.PI * R;
-  const offset = C - (word.pct / 100) * C;
-
   return (
-    <div
-      className="flex flex-col items-center gap-2"
-      style={{ animation: "mmm-fade 0.3s ease both", animationDelay: `${Math.min(index, 12) * 0.02}s` }}
+    <button
+      onClick={() => dictValid && onOpenWord(word.id)}
+      disabled={!dictValid}
+      title={dictValid ? `Open “${word.thai}” in the dictionary` : `No dictionary entry for “${word.thai}” yet`}
+      className={`w-32 shrink-0 flex flex-col items-center gap-2 rounded-2xl border px-3 py-4 text-center transition-transform duration-200 ${dictValid ? "cursor-pointer hover:-translate-y-1" : "cursor-default"}`}
+      style={{
+        backgroundColor: `${tier.to}1A`,
+        borderColor: `${tier.to}44`,
+        animation: "mmm-fade 0.3s ease both",
+      }}
     >
-      <button
-        onClick={() => dictValid && onOpenWord(word.id)}
-        disabled={!dictValid}
-        title={dictValid ? `Open “${word.thai}” in the dictionary` : `No dictionary entry for “${word.thai}” yet`}
-        className={`relative flex items-center justify-center rounded-full border-none shrink-0 transition-transform duration-200 ${dictValid ? "cursor-pointer hover:-translate-y-1" : "cursor-default"}`}
-        style={{
-          width: BUBBLE_SIZE, height: BUBBLE_SIZE,
-          backgroundImage: `linear-gradient(160deg, ${tier.from}, ${tier.to})`,
-          boxShadow: `0 6px 16px ${tier.glow}`,
-        }}
-      >
-        <svg viewBox={`0 0 ${BUBBLE_SIZE} ${BUBBLE_SIZE}`} className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
-          <circle cx={BUBBLE_SIZE / 2} cy={BUBBLE_SIZE / 2} r={R} fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="4" />
-          <circle
-            cx={BUBBLE_SIZE / 2} cy={BUBBLE_SIZE / 2} r={R} fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round"
-            style={{
-              "--ring-len": C, "--ring-off": offset,
-              strokeDasharray: C, strokeDashoffset: C,
-              animation: "ring-draw 0.8s 0.15s cubic-bezier(.34,1,.64,1) forwards",
-            }}
-          />
-        </svg>
-        <span className="relative px-2 text-center font-black text-white leading-tight text-[15px]" style={nunito}>
-          {word.thai}
-        </span>
-      </button>
-
-      <div className="flex flex-col items-center gap-0.5">
-        <span className="text-[13px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.en}</span>
-        <span className="text-[11px] font-extrabold" style={{ ...nunito, color: tier.to }}>{word.pct}%</span>
+      <span className="font-black leading-tight text-[17px]" style={{ ...nunito, color: tier.to }}>
+        {word.thai}
+      </span>
+      <span className="text-[12.5px] font-bold text-[#5A6A70] dark:text-[#9FB6C0] truncate w-full" style={quicksand}>
+        {word.en}
+      </span>
+      <div className="w-full h-1.5 rounded-full bg-[#EDEFF2] dark:bg-white/10 overflow-hidden">
+        <div
+          className="h-full rounded-full transition-[width] duration-500"
+          style={{ width: `${word.pct}%`, backgroundImage: `linear-gradient(to right, ${tier.from}, ${tier.to})` }}
+        />
       </div>
-    </div>
+      <span className="text-[11px] font-extrabold" style={{ ...nunito, color: tier.to }}>{word.pct}%</span>
+    </button>
+  );
+}
+
+function ChevronButton({ direction, onPress, clusterName }) {
+  return (
+    <button
+      onClick={onPress}
+      aria-label={direction === "prev" ? `Previous cluster${clusterName ? `: ${clusterName}` : ""}` : `Next cluster${clusterName ? `: ${clusterName}` : ""}`}
+      title={clusterName}
+      className="shrink-0 flex items-center justify-center w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-transparent border-none cursor-pointer text-[#8A94A0] dark:text-[#7A8CA0] hover:text-[#1A202C] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-all duration-200"
+    >
+      <svg viewBox="0 0 24 24" className="w-7 h-7 sm:w-8 sm:h-8" fill="none">
+        {direction === "prev" ? (
+          <path d="M15 5 7 12l8 7" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        ) : (
+          <path d="M9 5l8 7-8 7" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+      </svg>
+    </button>
   );
 }
