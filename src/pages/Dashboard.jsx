@@ -12,6 +12,7 @@ import ProgressStatsBand from "../components/dashboard/ProgressStatsBand.jsx";
 import MilestonesCard from "../components/dashboard/MilestonesCard.jsx";
 import ReviewsTotalCard from "../components/dashboard/ReviewsTotalCard.jsx";
 import ClustersPage from "./ClustersPage.jsx";
+import ClusterWordsPage from "./ClusterWordsPage.jsx";
 import ReviewSession from "./ReviewSession.jsx";
 import VocabularyReadingSession from "./VocabularyReadingSession.jsx";
 import AlternativeReviewSession from "./AlternativeReviewSession.jsx";
@@ -127,6 +128,7 @@ export default function Dashboard() {
   const startAltReview   = () => setView("altreview");
   const goToClustersTab  = () => setView("clusters");
   const goToCluster      = (id) => { setClusterToOpen(id); setView("clusters"); };
+  const startClusterWords = (id) => { setClusterToOpen(id); setView("clusterWords"); };
   const goToIndexTab     = () => console.log("→ Index tab");
   const goToWord         = (id) => console.log(`→ Index tab, word: ${id}`);
   const startExtraReviews    = () => console.log("→ Extra Reviews (lowest-accuracy words queue)");
@@ -135,7 +137,10 @@ export default function Dashboard() {
   const goToMilestones       = () => console.log("→ Milestones / Achievements page");
 
   if (view === "clusters") {
-    return <ClustersPage onBack={() => setView("home")} initialSelectedId={clusterToOpen} />;
+    return <ClustersPage onBack={() => setView("home")} initialSelectedId={clusterToOpen} onOpenCluster={startClusterWords} />;
+  }
+  if (view === "clusterWords") {
+    return <ClusterWordsPage clusterId={clusterToOpen} onBack={() => setView("clusters")} />;
   }
   if (view === "review") {
     return <ReviewSession onBack={() => setView("home")} />;
