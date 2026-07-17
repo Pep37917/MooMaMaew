@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
@@ -603,16 +603,21 @@ function SpeakerIcon({ className }) {
   );
 }
 
-function SunsetIcon({ className }) {
+// Exported so other pages (e.g. ClusterWordsPage's mastery icons) can reuse the same
+// sunset mark. The gradient id is unique per instance via useId — this icon is meant
+// to be rendered many times on one page (once per sunsetted word), and a hardcoded id
+// would mean every instance after the first silently references the first one's <defs>.
+export function SunsetIcon({ className }) {
+  const gradId = `mmm-sunset-${useId()}`;
   return (
     <svg viewBox="0 0 28 22" className={className}>
       <defs>
-        <linearGradient id="mmm-sunset" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#FBE08A" />
           <stop offset="100%" stopColor="#F0913F" />
         </linearGradient>
       </defs>
-      <circle cx="14" cy="12" r="7.5" fill="url(#mmm-sunset)" />
+      <circle cx="14" cy="12" r="7.5" fill={`url(#${gradId})`} />
       <line x1="3"  y1="15" x2="25" y2="15" stroke="#D97B34" strokeWidth="1.6" strokeLinecap="round" />
       <line x1="6"  y1="18.5" x2="22" y2="18.5" stroke="#D97B34" strokeWidth="1.6" strokeLinecap="round" />
       <line x1="9"  y1="21.5" x2="19" y2="21.5" stroke="#D97B34" strokeWidth="1.6" strokeLinecap="round" />

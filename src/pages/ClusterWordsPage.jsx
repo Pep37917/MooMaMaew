@@ -1,20 +1,30 @@
 import { useState } from "react";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import { CLUSTERS } from "../data/clusters.js";
-import { DICTIONARY } from "./DictionaryPage.jsx";
+import { DICTIONARY, SunsetIcon } from "./DictionaryPage.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
 // Three visual tiers cover four mastery values — sunsetted and mastered share the
 // "Sunsetted" tier here (this page is a cluster overview, not the per-word detail
-// badge on DictionaryPage, which keeps them visually distinct).
+// badge on DictionaryPage, which keeps them visually distinct). Icons match
+// DictionaryPage's own MasteryBadge (🌱 for learning, the same sunset mark for
+// sunsetted) — untouched words haven't sprouted anything yet, so no icon.
 const TIERS = {
-  learning:  { label: "Learning",  from: "#7EC8E3", to: "#3E7EC9" },
-  sunsetted: { label: "Sunsetted", from: "#F7CE86", to: "#E8853E" },
-  untouched: { label: "Untouched", from: "#C3CBD6", to: "#9AA4B0" },
+  learning:  { label: "Learning",  from: "#7EC8E3", to: "#3E7EC9", icon: "🌱" },
+  sunsetted: { label: "Sunsetted", from: "#F7CE86", to: "#E8853E", icon: "sunset" },
+  untouched: { label: "Untouched", from: "#C3CBD6", to: "#9AA4B0", icon: null },
 };
 const tierOf = (mastery) => (mastery === "learning" || mastery === "untouched" ? mastery : "sunsetted");
+
+// Emoji and the SunsetIcon SVG need different sizing props, so each call site picks
+// its own — `emojiSize` is a text-size class, `svgSize` a width/height class.
+function TierIcon({ tier, emojiSize, svgSize }) {
+  if (tier.icon === "sunset") return <SunsetIcon className={svgSize} />;
+  if (tier.icon) return <span className={emojiSize} aria-hidden="true">{tier.icon}</span>;
+  return null;
+}
 
 // Clusters you can't open from the orb field (no unlock yet) are skipped when paging
 // with the arrows too — there's nothing meaningful to show for them.
@@ -107,10 +117,11 @@ export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) 
                 className="flex items-center gap-2.5 rounded-full bg-white/70 dark:bg-white/5 pl-2 pr-2.5 py-1.5"
               >
                 <span
-                  className="w-6 h-6 rounded-full shrink-0"
+                  className="flex items-center justify-center w-7 h-7 rounded-full shrink-0"
                   style={{ backgroundImage: `linear-gradient(160deg, ${tier.from}, ${tier.to})` }}
-                  aria-hidden="true"
-                />
+                >
+                  <TierIcon tier={tier} emojiSize="text-[15px]" svgSize="w-4.5 h-3.5" />
+                </span>
                 <span className="text-[13.5px] font-bold text-[#3A4658] dark:text-[#D6E2F0]" style={quicksand}>
                   {tier.label}
                 </span>
@@ -167,27 +178,40 @@ function WordBox({ word, onOpenWord }) {
     <button
       onClick={() => dictValid && onOpenWord(word.id)}
       disabled={!dictValid}
-      title={dictValid ? `Open “${word.thai}” in the dictionary` : `No dictionary entry for “${word.thai}” yet`}
-      className={`w-32 shrink-0 flex flex-col items-center gap-2 rounded-2xl border px-3 py-4 text-center transition-transform duration-200 ${dictValid ? "cursor-pointer hover:-translate-y-1" : "cursor-default"}`}
+      title={dictValid ? `Open “${word.thai}” in the dictionary — ${word.pct}%` : `No dictionary entry for “${word.thai}” yet — ${word.pct}%`}
+      className={`w-32 shrink-0 flex flex-col items-center gap-2.5 rounded-2xl border px-3 py-3.5 text-center transition-transform duration-200 ${dictValid ? "cursor-pointer hover:-translate-y-1" : "cursor-default"}`}
       style={{
         backgroundColor: `${tier.to}1A`,
         borderColor: `${tier.to}44`,
         animation: "mmm-fade 0.3s ease both",
       }}
     >
-      <span className="font-black leading-tight text-[17px]" style={{ ...nunito, color: tier.to }}>
-        {word.thai}
-      </span>
-      <span className="text-[12.5px] font-bold text-[#5A6A70] dark:text-[#9FB6C0] truncate w-full" style={quicksand}>
-        {word.en}
-      </span>
-      <div className="w-full h-1.5 rounded-full bg-[#EDEFF2] dark:bg-white/10 overflow-hidden">
-        <div
-          className="h-full rounded-full transition-[width] duration-500"
-          style={{ width: `${word.pct}%`, backgroundImage: `linear-gradient(to right, ${tier.from}, ${tier.to})` }}
-        />
+      <div className="flex items-center justify-between w-full">
+        <span
+          className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/70 dark:bg-white/10 text-[13px] font-black shrink-0"
+          style={{ ...nunito, color: tier.to }}
+          aria-hidden="true"
+        >
+          {word.thai[0]}
+        </span>
+        {tier.icon && (
+          <span
+            className="flex items-center justify-center w-7 h-7 rounded-full shrink-0"
+            style={{ backgroundImage: `linear-gradient(160deg, ${tier.from}, ${tier.to})` }}
+          >
+            <TierIcon tier={tier} emojiSize="text-[15px]" svgSize="w-4.5 h-3.5" />
+          </span>
+        )}
       </div>
-      <span className="text-[11px] font-extrabold" style={{ ...nunito, color: tier.to }}>{word.pct}%</span>
+
+      <div className="flex flex-col items-center gap-0.5">
+        <span className="font-black leading-tight text-[17px]" style={{ ...nunito, color: tier.to }}>
+          {word.thai}
+        </span>
+        <span className="text-[12.5px] font-bold text-[#5A6A70] dark:text-[#9FB6C0] truncate w-full" style={quicksand}>
+          {word.en}
+        </span>
+      </div>
     </button>
   );
 }
