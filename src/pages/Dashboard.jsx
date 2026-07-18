@@ -17,6 +17,7 @@ import ClusterWordsPage from "./ClusterWordsPage.jsx";
 import ReviewSession from "./ReviewSession.jsx";
 import VocabularyReadingSession from "./VocabularyReadingSession.jsx";
 import AlternativeReviewSession from "./AlternativeReviewSession.jsx";
+import MilestonesPage from "./MilestonesPage.jsx";
 
 // Each sub-view is now a real route (see the <Routes> below) rather than local
 // state, so the browser's own back/forward buttons — and Cmd+Z, once it falls
@@ -112,15 +113,27 @@ export default function Dashboard() {
     ],
   });
 
+  // `items` is only a placeholder sample of the account's real 911 milestones — the
+  // compact dashboard card shows just the 3 nearest to completion (see
+  // nearestMilestones below); the full list lives on MilestonesPage.
   const [milestones] = useState({
     completedCount: 69,
     totalCount: 911,
     items: [
-      { id: "streak7", icon: "🏅", title: "7 days in",  subtitle: "Log in for 7 days straight", current: 3, target: 7 },
-      { id: "heart1",  icon: "❤️", title: "Big Heart",   subtitle: "Get 20 likes",               current: 1, target: 20 },
-      { id: "heart2",  icon: "❤️", title: "Big Heart",   subtitle: "Get 20 likes",               current: 1, target: 20 },
+      { id: "streak7",       icon: "🏅", title: "7 days in",       subtitle: "Log in for 7 days straight",       current: 3,  target: 7 },
+      { id: "heart1",        icon: "❤️", title: "Big Heart",        subtitle: "Get 20 likes",                     current: 1,  target: 20 },
+      { id: "heart2",        icon: "❤️", title: "Big Heart",        subtitle: "Get 20 likes",                     current: 1,  target: 20 },
+      { id: "streak30",      icon: "🔥", title: "30 days in",       subtitle: "Log in for 30 days straight",      current: 23, target: 30 },
+      { id: "wordcollector", icon: "📚", title: "Word Collector",   subtitle: "Master 50 words",                  current: 38, target: 50 },
+      { id: "speedreviewer", icon: "⚡", title: "Speed Reviewer",   subtitle: "Complete 100 reviews in a week",   current: 64, target: 100 },
+      { id: "firstcluster",  icon: "🎯", title: "Cluster Cleared",  subtitle: "Finish your first cluster",        current: 1,  target: 1 },
+      { id: "earlybird",     icon: "🌅", title: "Early Bird",       subtitle: "Log in before 7am five times",     current: 5,  target: 5 },
     ],
   });
+  const nearestMilestones = [...milestones.items]
+    .filter((m) => m.current < m.target)
+    .sort((a, b) => b.current / b.target - a.current / a.target)
+    .slice(0, 3);
 
   const [reviewsTotal] = useState({ count: 69420, periodLabel: "year", percentile: 0.1 });
 
@@ -137,7 +150,7 @@ export default function Dashboard() {
   const startExtraReviews    = () => console.log("→ Extra Reviews (lowest-accuracy words queue)");
   const startSunsettedWords  = () => console.log("→ Sunsetted Words (long-untouched words queue)");
   const goToBlog             = () => console.log("→ Blog page");
-  const goToMilestones       = () => console.log("→ Milestones / Achievements page");
+  const goToMilestones       = () => navigate("/milestones");
 
   return (
     <Routes>
@@ -146,6 +159,7 @@ export default function Dashboard() {
       <Route path="/review" element={<ReviewSession onBack={() => navigate("/")} />} />
       <Route path="/reading" element={<VocabularyReadingSession onBack={() => navigate("/")} onFinish={finishReading} />} />
       <Route path="/altreview" element={<AlternativeReviewSession onBack={() => navigate("/")} />} />
+      <Route path="/milestones" element={<MilestonesPage data={milestones} onBack={() => navigate("/")} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
       <Route path="/" element={
         <div className="relative min-h-screen overflow-hidden bg-[#FBFCF9] dark:bg-[#0A1424] transition-colors duration-300"
@@ -242,7 +256,7 @@ export default function Dashboard() {
           {/* ── Section 6 — milestones & lifetime reviews ── */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <div className="flex flex-col" style={{ animation: "mmm-rise 0.6s ease both", animationDelay: "0.08s" }}>
-              <MilestonesCard data={milestones} onSeeAll={goToMilestones} />
+              <MilestonesCard data={{ ...milestones, items: nearestMilestones }} onSeeAll={goToMilestones} />
             </div>
             <div className="flex flex-col" style={{ animation: "mmm-rise 0.6s ease both", animationDelay: "0.18s" }}>
               <ReviewsTotalCard data={reviewsTotal} />
