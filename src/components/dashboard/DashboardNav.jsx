@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 
 const LINKS = ["Levels", "Blog", "Help"];
@@ -22,13 +23,13 @@ export default function DashboardNav() {
       <div className="flex items-center justify-between">
 
         {/* Logo */}
-        <a
-          href="/"
+        <Link
+          to="/"
           className="text-[#7BC74D] no-underline text-[30px] font-black tracking-tight"
           style={{ fontFamily: "'Nunito',sans-serif" }}
         >
           MooMaMaew
-        </a>
+        </Link>
 
         {/* Desktop nav */}
         <div className="mmm-desktop-nav flex items-center gap-3.5">

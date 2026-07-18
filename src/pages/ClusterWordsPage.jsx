@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
-import { useUndo } from "../context/UndoContext.jsx";
 import { CLUSTERS } from "../data/clusters.js";
 import { DICTIONARY, SunsetIcon } from "./DictionaryPage.jsx";
 
@@ -31,16 +30,10 @@ function TierIcon({ tier, emojiSize, svgSize }) {
 // with the arrows too — there's nothing meaningful to show for them.
 const openClusters = CLUSTERS.filter((c) => c.status !== "locked");
 
-export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
-  const [currentId, setCurrentId] = useState(clusterId);
+export default function ClusterWordsPage({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
+  const { clusterId: currentId } = useParams();
+  const navigate = useNavigate();
   const cluster = CLUSTERS.find((c) => c.id === currentId);
-  const { pushUndo, discardUndo } = useUndo();
-
-  // Several step() calls can stack up before the whole page unmounts (no per-cluster
-  // remount here) — drop every still-pending entry on the way out so Cmd+Z can never
-  // try to setCurrentId on a dead instance.
-  const pendingIdsRef = useRef([]);
-  useEffect(() => () => { pendingIdsRef.current.forEach(discardUndo); }, [discardUndo]);
 
   if (!cluster) {
     return (
@@ -51,14 +44,14 @@ export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) 
     );
   }
 
+  // Paging is a real navigation now — the browser's own back/forward buttons (and
+  // Cmd+Z, once its fine-grained undo stack is empty, see UndoContext.jsx) already
+  // step back through visited clusters, so there's no need for a hand-rolled entry.
   const step = (dir) => {
     const idx = openClusters.findIndex((c) => c.id === currentId);
     if (idx === -1) return;
     const next = openClusters[(idx + dir + openClusters.length) % openClusters.length];
-    const prevId = currentId;
-    const id = pushUndo({ label: `Back to ${cluster.name}`, undo: () => setCurrentId(prevId) });
-    pendingIdsRef.current.push(id);
-    setCurrentId(next.id);
+    navigate(`/clusters/${next.id}`);
   };
 
   const counts = cluster.words.reduce((acc, w) => {

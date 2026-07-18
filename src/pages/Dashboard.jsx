@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useUndo } from "../context/UndoContext.jsx";
+import { Routes, Route, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import LessonPanel from "../components/dashboard/LessonPanel.jsx";
 import ReviewPanel from "../components/dashboard/ReviewPanel.jsx";
@@ -18,33 +18,12 @@ import ReviewSession from "./ReviewSession.jsx";
 import VocabularyReadingSession from "./VocabularyReadingSession.jsx";
 import AlternativeReviewSession from "./AlternativeReviewSession.jsx";
 
-const VIEW_LABELS = {
-  home: "Home", clusters: "Clusters", clusterWords: "Cluster words",
-  review: "Review", reading: "Reading", altreview: "Alternative Review",
-};
-
+// Each sub-view is now a real route (see the <Routes> below) rather than local
+// state, so the browser's own back/forward buttons — and Cmd+Z, once it falls
+// through the fine-grained undo stack, see UndoContext.jsx — navigate between
+// them for free instead of needing a hand-rolled undo timeline here.
 export default function Dashboard() {
-  // ── Sub-navigation (placeholder — swap for a router later) ─────────
-  const [view, setView] = useState("home");
-  const [clusterToOpen, setClusterToOpen] = useState("work");
-  const { pushUndo } = useUndo();
-
-  // Every top-level navigation goes through here — including each subpage's own
-  // "Back" — so Cmd+Z and the visible Back buttons share one undo timeline and act
-  // as a universal "go back" from anywhere.
-  const navigateTo = (nextView, nextClusterToOpen = clusterToOpen) => {
-    const prevView = view;
-    const prevClusterToOpen = clusterToOpen;
-    pushUndo({
-      label: `Back to ${VIEW_LABELS[prevView]}`,
-      undo: () => {
-        setView(prevView);
-        setClusterToOpen(prevClusterToOpen);
-      },
-    });
-    setClusterToOpen(nextClusterToOpen);
-    setView(nextView);
-  };
+  const navigate = useNavigate();
 
   // ── User data (placeholder — replace with API fetch) ──────────────
   // e.g. useEffect(() => { fetch("/api/dashboard").then(r => r.json()).then(setData) }, [])
@@ -145,14 +124,14 @@ export default function Dashboard() {
 
   const [reviewsTotal] = useState({ count: 69420, periodLabel: "year", percentile: 0.1 });
 
-  // ── Navigation handlers (placeholder — wire to router / tabs later) ──
-  const startLessons     = () => navigateTo("reading");
+  // ── Navigation handlers — each pushes a real URL via the router ──
+  const startLessons     = () => navigate("/reading");
   const finishReading    = (wordIds) => console.log("→ transfer to daily reviews:", wordIds); // placeholder — future: append to reviews queue via API
-  const startReview      = () => navigateTo("review");
-  const startAltReview   = () => navigateTo("altreview");
-  const goToClustersTab  = () => navigateTo("clusters");
-  const goToCluster      = (id) => navigateTo("clusters", id);
-  const startClusterWords = (id) => navigateTo("clusterWords", id);
+  const startReview      = () => navigate("/review");
+  const startAltReview   = () => navigate("/altreview");
+  const goToClustersTab  = () => navigate("/clusters");
+  const goToCluster      = (id) => navigate(`/clusters?open=${id}`);
+  const startClusterWords = (id) => navigate(`/clusters/${id}`);
   const goToIndexTab     = () => console.log("→ Index tab");
   const goToWord         = (id) => console.log(`→ Index tab, word: ${id}`);
   const startExtraReviews    = () => console.log("→ Extra Reviews (lowest-accuracy words queue)");
@@ -160,24 +139,16 @@ export default function Dashboard() {
   const goToBlog             = () => console.log("→ Blog page");
   const goToMilestones       = () => console.log("→ Milestones / Achievements page");
 
-  if (view === "clusters") {
-    return <ClustersPage onBack={() => navigateTo("home")} initialSelectedId={clusterToOpen} onOpenCluster={startClusterWords} />;
-  }
-  if (view === "clusterWords") {
-    return <ClusterWordsPage clusterId={clusterToOpen} onBack={() => navigateTo("clusters")} />;
-  }
-  if (view === "review") {
-    return <ReviewSession onBack={() => navigateTo("home")} />;
-  }
-  if (view === "reading") {
-    return <VocabularyReadingSession onBack={() => navigateTo("home")} onFinish={finishReading} />;
-  }
-  if (view === "altreview") {
-    return <AlternativeReviewSession onBack={() => navigateTo("home")} />;
-  }
-
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#FBFCF9] dark:bg-[#0A1424] transition-colors duration-300"
+    <Routes>
+      <Route path="/clusters" element={<ClustersRoute onBack={() => navigate("/")} onOpenCluster={startClusterWords} />} />
+      <Route path="/clusters/:clusterId" element={<ClusterWordsPage onBack={() => navigate("/clusters")} />} />
+      <Route path="/review" element={<ReviewSession onBack={() => navigate("/")} />} />
+      <Route path="/reading" element={<VocabularyReadingSession onBack={() => navigate("/")} onFinish={finishReading} />} />
+      <Route path="/altreview" element={<AlternativeReviewSession onBack={() => navigate("/")} />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/" element={
+        <div className="relative min-h-screen overflow-hidden bg-[#FBFCF9] dark:bg-[#0A1424] transition-colors duration-300"
       style={{ fontFamily: "'Quicksand',sans-serif" }}>
 
       {/* ── ambient background decoration ── */}
@@ -282,5 +253,21 @@ export default function Dashboard() {
 
       <Footer />
     </div>
+      } />
+    </Routes>
+  );
+}
+
+// initialSelectedId comes from a `?open=` search param (set by the home page's
+// goToCluster) rather than another URL segment, since it's just a preselection
+// hint for the orb field — not itself a distinct page to land on directly.
+function ClustersRoute({ onBack, onOpenCluster }) {
+  const [searchParams] = useSearchParams();
+  return (
+    <ClustersPage
+      onBack={onBack}
+      initialSelectedId={searchParams.get("open") || "work"}
+      onOpenCluster={onOpenCluster}
+    />
   );
 }

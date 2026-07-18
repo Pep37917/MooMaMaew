@@ -9,6 +9,10 @@ export function UndoProvider({ children }) {
   const nextIdRef = useRef(1);        // an entry should never trigger a re-render
   const toastTimerRef = useRef(null);
   const [toast, setToast] = useState(null); // the only reactive piece
+  // Real browser history (via react-router) now owns page-to-page "back" — set once
+  // from LandingPage_1.jsx, which is mounted inside <BrowserRouter> and can call
+  // useNavigate(). A ref (not state) since it's write-once-ish and shouldn't re-render.
+  const backFallbackRef = useRef(null);
 
   const pushUndo = useCallback(({ label, undo }) => {
     const id = nextIdRef.current++;
@@ -22,9 +26,20 @@ export function UndoProvider({ children }) {
     stackRef.current = stackRef.current.filter((e) => e.id !== id);
   }, []);
 
+  const setBackFallback = useCallback((fn) => {
+    backFallbackRef.current = fn;
+  }, []);
+
+  // Fine-grained undo entries (e.g. "un-answer this review") always take priority.
+  // Once the stack is empty, Cmd+Z defers to the browser's own back button so both
+  // share one real history timeline instead of a second, easily-desynced stack —
+  // no toast for this path, matching the browser back button's own silence.
   const runUndo = useCallback(() => {
     const entry = stackRef.current.pop();
-    if (!entry) return;
+    if (!entry) {
+      backFallbackRef.current?.();
+      return;
+    }
     entry.undo();
     clearTimeout(toastTimerRef.current);
     setToast({ id: entry.id, label: entry.label });
@@ -47,7 +62,7 @@ export function UndoProvider({ children }) {
   }, [runUndo]);
 
   return (
-    <UndoContext.Provider value={{ pushUndo, discardUndo, toast }}>
+    <UndoContext.Provider value={{ pushUndo, discardUndo, setBackFallback, toast }}>
       {children}
     </UndoContext.Provider>
   );
