@@ -4,7 +4,9 @@
       "Bash(kill 35976)",
       "Bash(kill 49385)",
       "Bash(git add *)",
-      "Bash(git commit -m ' *)"
+      "Bash(git commit -m ' *)",
+      "Bash(npx eslint *)",
+      "Bash(git stash *)"
     ]
   }
 }
