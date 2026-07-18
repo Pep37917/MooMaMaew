@@ -221,6 +221,14 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
   // the native input handle it and just light the key. Otherwise remap the physical
   // key position (e.code) to its Kedmanee character, honoring Shift (held or locked).
   const onKeyDown = (e) => {
+    // Not inside a <form> (this input also does its own Kedmanee remap), so Enter
+    // needs to be wired up by hand rather than relying on native form submission —
+    // canSubmit/usedWords/submit are declared further down but already assigned by
+    // the time this fires, since it only ever runs from a later keydown event.
+    if (e.key === "Enter") {
+      if (!e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); submit(); }
+      return;
+    }
     if (e.key === "Shift") { setShiftHeld(true); return; }
     if (e.key === "Backspace") { flash("⌫"); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return; // keep shortcuts (⌘A, ⌘R…) intact
@@ -246,6 +254,7 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
     .sort((a, b) => a.index - b.index);
 
   const canSubmit = value.trim().length > 0;
+  const submit = () => canSubmit && onComplete({ sentence: value, matched: usedWords });
 
   return (
     <>
@@ -278,6 +287,9 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
               className="w-full max-w-[560px] mx-auto block rounded-2xl border-2 border-[#E2E8F0] dark:border-[#243A56] bg-[#F7F9FA] dark:bg-[#0F1E35] outline-none focus:border-[#7BC74D] transition-colors px-6 py-4 text-[18px] text-center text-[#2D3748] dark:text-[#E8F0F8] placeholder:text-[#A5B0BC] dark:placeholder:text-[#5E7290]"
               style={quicksand}
             />
+            <p className="mt-2.5 text-center text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+              Press Enter to see your results.
+            </p>
 
             {/* keyboard header + toggle */}
             <div className="flex items-center justify-between mt-7 mb-2.5 max-w-[720px] mx-auto">
@@ -404,7 +416,7 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
 
             <div className="mt-7 flex justify-center">
               <button
-                onClick={() => onComplete({ sentence: value, matched: usedWords })}
+                onClick={submit}
                 disabled={!canSubmit}
                 className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                 style={nunito}

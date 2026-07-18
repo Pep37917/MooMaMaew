@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
@@ -49,15 +49,32 @@ export default function VocabularyReadingSession({ onBack, onFinish = (ids) => c
   const isFirst = step === 0;
   const isLastStep = step === TOTAL_STEPS - 1;
 
-  const goPrev = () => setStep((s) => Math.max(0, s - 1));
-  const goNext = () => {
-    if (isLastStep) {
-      onFinish(WORDS.map((w) => w.id));
-      onBack();
-      return;
-    }
-    setStep((s) => s + 1);
-  };
+  const goPrev = useCallback(() => setStep((s) => Math.max(0, s - 1)), []);
+  const goNext = useCallback(() => {
+    setStep((s) => {
+      if (s === TOTAL_STEPS - 1) {
+        onFinish(WORDS.map((w) => w.id));
+        onBack();
+        return s;
+      }
+      return s + 1;
+    });
+  }, [onFinish, onBack]);
+
+  // ‹/› arrow keys mirror the on-screen chevrons — skipped whenever a text field has
+  // focus, same guard as the global Cmd+Z listener in UndoContext.jsx (not currently
+  // reachable here since this page has no inputs, but matches the app-wide convention).
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = document.activeElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      if (e.key === "ArrowLeft") { e.preventDefault(); goPrev(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); goNext(); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [goPrev, goNext]);
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-white dark:bg-[#0A1424] transition-colors duration-300" style={quicksand}>
