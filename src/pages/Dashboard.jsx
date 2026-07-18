@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useUndo } from "../context/UndoContext.jsx";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import LessonPanel from "../components/dashboard/LessonPanel.jsx";
 import ReviewPanel from "../components/dashboard/ReviewPanel.jsx";
@@ -17,10 +18,33 @@ import ReviewSession from "./ReviewSession.jsx";
 import VocabularyReadingSession from "./VocabularyReadingSession.jsx";
 import AlternativeReviewSession from "./AlternativeReviewSession.jsx";
 
+const VIEW_LABELS = {
+  home: "Home", clusters: "Clusters", clusterWords: "Cluster words",
+  review: "Review", reading: "Reading", altreview: "Alternative Review",
+};
+
 export default function Dashboard() {
   // ── Sub-navigation (placeholder — swap for a router later) ─────────
   const [view, setView] = useState("home");
   const [clusterToOpen, setClusterToOpen] = useState("work");
+  const { pushUndo } = useUndo();
+
+  // Every top-level navigation goes through here — including each subpage's own
+  // "Back" — so Cmd+Z and the visible Back buttons share one undo timeline and act
+  // as a universal "go back" from anywhere.
+  const navigateTo = (nextView, nextClusterToOpen = clusterToOpen) => {
+    const prevView = view;
+    const prevClusterToOpen = clusterToOpen;
+    pushUndo({
+      label: `Back to ${VIEW_LABELS[prevView]}`,
+      undo: () => {
+        setView(prevView);
+        setClusterToOpen(prevClusterToOpen);
+      },
+    });
+    setClusterToOpen(nextClusterToOpen);
+    setView(nextView);
+  };
 
   // ── User data (placeholder — replace with API fetch) ──────────────
   // e.g. useEffect(() => { fetch("/api/dashboard").then(r => r.json()).then(setData) }, [])
@@ -122,13 +146,13 @@ export default function Dashboard() {
   const [reviewsTotal] = useState({ count: 69420, periodLabel: "year", percentile: 0.1 });
 
   // ── Navigation handlers (placeholder — wire to router / tabs later) ──
-  const startLessons     = () => setView("reading");
+  const startLessons     = () => navigateTo("reading");
   const finishReading    = (wordIds) => console.log("→ transfer to daily reviews:", wordIds); // placeholder — future: append to reviews queue via API
-  const startReview      = () => setView("review");
-  const startAltReview   = () => setView("altreview");
-  const goToClustersTab  = () => setView("clusters");
-  const goToCluster      = (id) => { setClusterToOpen(id); setView("clusters"); };
-  const startClusterWords = (id) => { setClusterToOpen(id); setView("clusterWords"); };
+  const startReview      = () => navigateTo("review");
+  const startAltReview   = () => navigateTo("altreview");
+  const goToClustersTab  = () => navigateTo("clusters");
+  const goToCluster      = (id) => navigateTo("clusters", id);
+  const startClusterWords = (id) => navigateTo("clusterWords", id);
   const goToIndexTab     = () => console.log("→ Index tab");
   const goToWord         = (id) => console.log(`→ Index tab, word: ${id}`);
   const startExtraReviews    = () => console.log("→ Extra Reviews (lowest-accuracy words queue)");
@@ -137,19 +161,19 @@ export default function Dashboard() {
   const goToMilestones       = () => console.log("→ Milestones / Achievements page");
 
   if (view === "clusters") {
-    return <ClustersPage onBack={() => setView("home")} initialSelectedId={clusterToOpen} onOpenCluster={startClusterWords} />;
+    return <ClustersPage onBack={() => navigateTo("home")} initialSelectedId={clusterToOpen} onOpenCluster={startClusterWords} />;
   }
   if (view === "clusterWords") {
-    return <ClusterWordsPage clusterId={clusterToOpen} onBack={() => setView("clusters")} />;
+    return <ClusterWordsPage clusterId={clusterToOpen} onBack={() => navigateTo("clusters")} />;
   }
   if (view === "review") {
-    return <ReviewSession onBack={() => setView("home")} />;
+    return <ReviewSession onBack={() => navigateTo("home")} />;
   }
   if (view === "reading") {
-    return <VocabularyReadingSession onBack={() => setView("home")} onFinish={finishReading} />;
+    return <VocabularyReadingSession onBack={() => navigateTo("home")} onFinish={finishReading} />;
   }
   if (view === "altreview") {
-    return <AlternativeReviewSession onBack={() => setView("home")} />;
+    return <AlternativeReviewSession onBack={() => navigateTo("home")} />;
   }
 
   return (

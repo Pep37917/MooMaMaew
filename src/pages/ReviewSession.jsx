@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useUndo } from "../context/UndoContext.jsx";
 import DictionaryPage, { DICTIONARY } from "./DictionaryPage.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
@@ -107,12 +108,23 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLast, onNext }) {
   const [value, setValue] = useState("");
   const [answered, setAnswered] = useState(false);
   const [correct, setCorrect] = useState(false);
+  const { pushUndo, discardUndo } = useUndo();
+
+  // This ReviewCard remounts (fresh key={word.id}) on "Next word" — if its submit-undo
+  // entry is still on the stack when that happens, drop it, since reversing
+  // answered/correct on a dead instance would be a silent no-op.
+  const pendingUndoId = useRef(null);
+  useEffect(() => () => discardUndo(pendingUndoId.current), [discardUndo]);
 
   const accepted = [word.definition, ...word.accepted].map(normalize);
 
   const submit = (e) => {
     e.preventDefault();
     if (!value.trim() || answered) return;
+    pendingUndoId.current = pushUndo({
+      label: "Answer submission",
+      undo: () => { setAnswered(false); setCorrect(false); }, // value stays — still there to edit/resubmit
+    });
     setCorrect(accepted.includes(normalize(value)));
     setAnswered(true);
   };

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
+import { useUndo } from "../context/UndoContext.jsx";
 import { CLUSTERS } from "../data/clusters.js";
 import { DICTIONARY, SunsetIcon } from "./DictionaryPage.jsx";
 
@@ -33,6 +34,13 @@ const openClusters = CLUSTERS.filter((c) => c.status !== "locked");
 export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
   const [currentId, setCurrentId] = useState(clusterId);
   const cluster = CLUSTERS.find((c) => c.id === currentId);
+  const { pushUndo, discardUndo } = useUndo();
+
+  // Several step() calls can stack up before the whole page unmounts (no per-cluster
+  // remount here) — drop every still-pending entry on the way out so Cmd+Z can never
+  // try to setCurrentId on a dead instance.
+  const pendingIdsRef = useRef([]);
+  useEffect(() => () => { pendingIdsRef.current.forEach(discardUndo); }, [discardUndo]);
 
   if (!cluster) {
     return (
@@ -47,6 +55,9 @@ export default function ClusterWordsPage({ clusterId, onBack, onOpenWord = (id) 
     const idx = openClusters.findIndex((c) => c.id === currentId);
     if (idx === -1) return;
     const next = openClusters[(idx + dir + openClusters.length) % openClusters.length];
+    const prevId = currentId;
+    const id = pushUndo({ label: `Back to ${cluster.name}`, undo: () => setCurrentId(prevId) });
+    pendingIdsRef.current.push(id);
     setCurrentId(next.id);
   };
 

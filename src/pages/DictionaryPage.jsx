@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useUndo } from "../context/UndoContext.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -159,6 +160,7 @@ export const DICTIONARY = {
 
 export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => console.log(`→ dictionary: ${t}`) }) {
   const { user } = useAuth();
+  const { pushUndo } = useUndo();
   // Internal navigation stack — clicking a word-composition tile pushes the current
   // id and switches to the tapped word's own entry; Back pops the stack, and only
   // calls the parent's onBack once there's nowhere left to go internally.
@@ -166,7 +168,19 @@ export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => co
   const [history, setHistory] = useState([]);
   const word = DICTIONARY[currentId];
 
+  // Only the forward tile-click gets an undo entry — goBack already has its own
+  // fallthrough-to-parent behavior, and undoing "went to word X" must always land
+  // back on the previous word here, never exit the page.
   const goToWord = (id) => {
+    const prevId = currentId;
+    const prevHistory = history;
+    pushUndo({
+      label: `Back to “${DICTIONARY[prevId]?.thai ?? prevId}”`,
+      undo: () => {
+        setCurrentId(prevId);
+        setHistory(prevHistory);
+      },
+    });
     setHistory((h) => [...h, currentId]);
     setCurrentId(id);
   };
