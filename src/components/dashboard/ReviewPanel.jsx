@@ -141,7 +141,10 @@ export default function ReviewPanel({ reviews, altReview, onContinueReview, onCo
             </div>
           </div>
 
-          <ContinueButton onClick={onContinueAlt} />
+          {/* the section is flex-col, so without self-start the button's transparent
+              outer box stretches full-width, leaving its shadow visible as a stray
+              border trailing off to the right */}
+          <ContinueButton onClick={onContinueAlt} className="self-start" />
       </section>
     </div>
   );
