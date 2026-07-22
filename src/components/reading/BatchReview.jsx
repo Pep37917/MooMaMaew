@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
 // The five Thai tones. `d` is a pitch-contour path (viewBox 0 0 40 24) drawn in
-// currentColor, so each option's tone shape reads at a glance while the audio plays.
+// currentColor, so each option's tone shape reads at a glance. Only three show per
+// question (the correct one + two distractors) — see `options` in the component.
 const TONES = [
   { id: "mid",     label: "Mid",     thai: "สามัญ", d: "M3 12 L37 12" },
   { id: "low",     label: "Low",     thai: "เอก",   d: "M3 9 C14 11 24 15 37 18" },
@@ -14,6 +15,16 @@ const TONES = [
   { id: "rising",  label: "Rising",  thai: "จัตวา", d: "M3 13 C10 19 16 19 22 16 C29 12 33 8 37 5" },
 ];
 const TONE_BY_ID = Object.fromEntries(TONES.map((t) => [t.id, t]));
+
+// Fisher–Yates — used to shuffle the tone choices so the correct one isn't always first.
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 // Forgiving meaning check — accepts any listed synonym, tolerant of plurals, a
 // leading "the/a", or extra words around the core term ("the forest" → forest).
@@ -42,6 +53,12 @@ export default function BatchReview({ words, onDone, onBack }) {
 
   const word = words[idx];
   const isLast = idx === words.length - 1;
+  // Three tone choices per word: the correct tone plus two distractors, shuffled once
+  // per word (keyed on the word object) so the buttons stay put across re-renders.
+  const options = useMemo(() => {
+    const distractors = shuffle(TONES.filter((t) => t.id !== word.tone)).slice(0, 2);
+    return shuffle([TONE_BY_ID[word.tone], ...distractors]);
+  }, [word]);
   const canCheck = meaning.trim().length > 0 && tone != null;
 
   const check = () => canCheck && setChecked(true);
@@ -61,9 +78,6 @@ export default function BatchReview({ words, onDone, onBack }) {
     setChecked(false);
   };
 
-  // placeholder — real pronunciation audio gets wired here once the API serves it
-  const playAudio = () => {};
-
   /* ─────────────────────────── intro banner ─────────────────────────── */
   if (subPhase === "intro") {
     return (
@@ -81,7 +95,7 @@ export default function BatchReview({ words, onDone, onBack }) {
               Batch complete!
             </h2>
             <p className="m-0 mt-3 text-[16px] leading-relaxed text-[#5A6A78] dark:text-[#9FB6C0]" style={quicksand}>
-              You just read <b>{words.length} new words</b>. Let&rsquo;s lock them in — pick the tone you hear and type each meaning.
+              You just read <b>{words.length} new words</b>. Let&rsquo;s lock them in — pick each tone and type its meaning.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               {words.map((w) => (
@@ -193,30 +207,19 @@ export default function BatchReview({ words, onDone, onBack }) {
       </div>
 
       <div key={idx} className="mx-auto w-full max-w-[640px] px-5 pb-16" style={{ animation: "mmm-rise 0.4s ease both" }}>
-        {/* listen + word */}
-        <div className="flex flex-col items-center gap-3 rounded-[28px] bg-[#F1F8E2] dark:bg-[#12240C] border border-[#DCEFC4] dark:border-[#24401A] px-6 py-7">
-          <button
-            onClick={playAudio}
-            aria-label="Play pronunciation"
-            title="Play pronunciation"
-            className="flex items-center justify-center w-16 h-16 rounded-full bg-linear-to-br from-[#7BC74D] to-[#5BA332] text-white border-none cursor-pointer shadow-[0_8px_20px_rgba(91,163,50,0.4)] transition-transform duration-200 hover:scale-105 active:scale-95"
-          >
-            <SpeakerIcon className="w-8 h-8" />
-          </button>
-          <span className="text-[clamp(40px,8vw,60px)] font-black leading-none text-[#1B2A3A] dark:text-[#EAF2FC]" style={nunito}>
+        {/* word */}
+        <div className="flex flex-col items-center justify-center rounded-[28px] bg-[#F1F8E2] dark:bg-[#12240C] border border-[#DCEFC4] dark:border-[#24401A] px-6 py-12">
+          <span className="text-[clamp(48px,9vw,68px)] font-black leading-none text-[#1B2A3A] dark:text-[#EAF2FC]" style={nunito}>
             {word.thai}
-          </span>
-          <span className="text-[14px] italic text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>
-            tap to listen
           </span>
         </div>
 
         {/* tone */}
         <h3 className="mt-8 mb-3 text-[17px] font-black text-[#1B2A3A] dark:text-[#F0F6FC]" style={nunito}>
-          Which tone did you hear?
+          Which tone is this?
         </h3>
-        <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
-          {TONES.map((t) => {
+        <div className="grid grid-cols-3 gap-2.5">
+          {options.map((t) => {
             const selected = tone === t.id;
             const isRight = checked && t.id === word.tone;
             const isWrongPick = checked && selected && t.id !== word.tone;
@@ -365,11 +368,3 @@ function HomeIcon({ className }) {
   );
 }
 
-function SpeakerIcon({ className }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none">
-      <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" />
-      <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
