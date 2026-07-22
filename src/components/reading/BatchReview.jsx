@@ -4,15 +4,16 @@ import { useAuth } from "../../context/AuthContext.jsx";
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
-// The five Thai tones. `d` is a pitch-contour path (viewBox 0 0 40 24) drawn in
-// currentColor, so each option's tone shape reads at a glance. Only three show per
-// question (the correct one + two distractors) — see `options` in the component.
+// The five Thai tones. `label`/`thai` are only used in the post-check reveal (never
+// shown on the options themselves — those are speaker-only, see `options` below, so
+// the tone must be identified by ear). Only three options show per question (the
+// correct one + two distractors) — see `options` in the component.
 const TONES = [
-  { id: "mid",     label: "Mid",     thai: "สามัญ", d: "M3 12 L37 12" },
-  { id: "low",     label: "Low",     thai: "เอก",   d: "M3 9 C14 11 24 15 37 18" },
-  { id: "falling", label: "Falling", thai: "โท",    d: "M3 7 C16 6 18 9 22 13 C27 18 32 20 37 20" },
-  { id: "high",    label: "High",    thai: "ตรี",   d: "M3 16 C16 15 26 10 37 5" },
-  { id: "rising",  label: "Rising",  thai: "จัตวา", d: "M3 13 C10 19 16 19 22 16 C29 12 33 8 37 5" },
+  { id: "mid",     label: "Mid",     thai: "สามัญ" },
+  { id: "low",     label: "Low",     thai: "เอก" },
+  { id: "falling", label: "Falling", thai: "โท" },
+  { id: "high",    label: "High",    thai: "ตรี" },
+  { id: "rising",  label: "Rising",  thai: "จัตวา" },
 ];
 const TONE_BY_ID = Object.fromEntries(TONES.map((t) => [t.id, t]));
 
@@ -238,10 +239,9 @@ export default function BatchReview({ words, onDone, onBack }) {
                 disabled={checked}
                 aria-pressed={selected}
                 aria-label={`${t.label} tone`}
-                className={`flex flex-col items-center gap-2 rounded-2xl border-2 px-1 py-4 cursor-pointer transition-colors duration-150 disabled:cursor-default ${cls}`}
+                className={`flex items-center justify-center rounded-2xl border-2 px-1 py-6 cursor-pointer transition-colors duration-150 disabled:cursor-default ${cls}`}
               >
-                <ToneContour d={t.d} className="w-9 h-5" />
-                <SpeakerIcon className="w-5 h-5" />
+                <SpeakerIcon className="w-6 h-6" />
               </button>
             );
           })}
@@ -354,14 +354,6 @@ function Mark({ ok, label }) {
 }
 
 /* ─────────────────────────── icons / glyphs ─────────────────────────── */
-function ToneContour({ d, className }) {
-  return (
-    <svg viewBox="0 0 40 24" className={className} fill="none" aria-hidden="true">
-      <path d={d} stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function HomeIcon({ className }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none">
