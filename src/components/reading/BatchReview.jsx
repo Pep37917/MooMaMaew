@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
@@ -65,8 +65,8 @@ export default function BatchReview({ words, onDone, onBack }) {
   // placeholder — plays that tone's pronunciation once the backend serves audio
   const playTone = () => {};
 
-  const check = () => canCheck && setChecked(true);
-  const next = () => {
+  const check = useCallback(() => { if (canCheck) setChecked(true); }, [canCheck]);
+  const next = useCallback(() => {
     setResults((r) => [
       ...r,
       {
@@ -80,7 +80,34 @@ export default function BatchReview({ words, onDone, onBack }) {
     setMeaning("");
     setTone(null);
     setChecked(false);
-  };
+  }, [word, tone, meaning, isLast]);
+
+  // Keyboard-only path: digits 1–3 pick a tone option (matching the numbers shown on
+  // each box) and Enter checks the answer, then advances — works regardless of what's
+  // focused, so a mouse is never required. Re-subscribes every render (via check/next,
+  // which are recreated each render) so the handler always closes over current state.
+  useEffect(() => {
+    if (subPhase !== "quiz") return;
+    const onKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!checked && /^[1-9]$/.test(e.key)) {
+        const n = Number(e.key);
+        if (n >= 1 && n <= options.length) {
+          e.preventDefault();
+          const t = options[n - 1];
+          playTone(t);
+          setTone(t.id);
+        }
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        checked ? next() : check();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [subPhase, checked, options, check, next]);
 
   /* ─────────────────────────── intro banner ─────────────────────────── */
   if (subPhase === "intro") {
@@ -219,11 +246,16 @@ export default function BatchReview({ words, onDone, onBack }) {
         </div>
 
         {/* tone */}
-        <h3 className="mt-8 mb-3 text-[17px] font-black text-[#1B2A3A] dark:text-[#F0F6FC]" style={nunito}>
-          Which tone is this?
-        </h3>
+        <div className="mt-8 mb-3 flex items-baseline gap-2">
+          <h3 className="m-0 text-[17px] font-black text-[#1B2A3A] dark:text-[#F0F6FC]" style={nunito}>
+            Which tone is this?
+          </h3>
+          <span className="text-[12px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+            tap, or press 1–{options.length}
+          </span>
+        </div>
         <div className="grid grid-cols-3 gap-2.5">
-          {options.map((t) => {
+          {options.map((t, i) => {
             const selected = tone === t.id;
             const isRight = checked && t.id === word.tone;
             const isWrongPick = checked && selected && t.id !== word.tone;
@@ -238,9 +270,16 @@ export default function BatchReview({ words, onDone, onBack }) {
                 onClick={() => { if (!checked) { playTone(t); setTone(t.id); } }}
                 disabled={checked}
                 aria-pressed={selected}
-                aria-label={`${t.label} tone`}
-                className={`flex items-center justify-center rounded-2xl border-2 px-1 py-6 cursor-pointer transition-colors duration-150 disabled:cursor-default ${cls}`}
+                aria-label={`${i + 1}: ${t.label} tone`}
+                className={`relative flex items-center justify-center rounded-2xl border-2 px-1 py-6 cursor-pointer transition-colors duration-150 disabled:cursor-default ${cls}`}
               >
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 left-2.5 text-[13px] font-black leading-none opacity-70"
+                  style={nunito}
+                >
+                  {i + 1}
+                </span>
                 <SpeakerIcon className="w-6 h-6" />
               </button>
             );
@@ -261,9 +300,6 @@ export default function BatchReview({ words, onDone, onBack }) {
           value={meaning}
           readOnly={checked}
           onChange={(e) => setMeaning(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") { e.preventDefault(); checked ? next() : check(); }
-          }}
           placeholder="Type the meaning in English…"
           className={`w-full rounded-2xl border-2 bg-[#F7F9FA] dark:bg-[#0F1E35] outline-none transition-colors px-5 py-3.5 text-[17px] text-[#2D3748] dark:text-[#E8F0F8] placeholder:text-[#A5B0BC] dark:placeholder:text-[#5E7290] ${
             !checked ? "border-[#E2E8F0] dark:border-[#243A56] focus:border-[#7BC74D]"
@@ -272,16 +308,25 @@ export default function BatchReview({ words, onDone, onBack }) {
           }`}
           style={quicksand}
         />
-        {checked && (
-          meaningMatches(word, meaning) ? (
-            <p className="mt-2.5 text-[13px] font-bold text-[#3E7A2E] dark:text-[#A8E06C]" style={quicksand}>
-              Nice — that&rsquo;s “{word.en}”.
+        {!checked ? (
+          <p className="mt-2.5 text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+            Press Enter to check your answer.
+          </p>
+        ) : (
+          <>
+            {meaningMatches(word, meaning) ? (
+              <p className="mt-2.5 text-[13px] font-bold text-[#3E7A2E] dark:text-[#A8E06C]" style={quicksand}>
+                Nice — that&rsquo;s “{word.en}”.
+              </p>
+            ) : (
+              <p className="mt-2.5 text-[13px] font-bold text-[#C23B3B] dark:text-[#F0A0A0]" style={quicksand}>
+                Accepted answers: {word.accept.join(", ")}
+              </p>
+            )}
+            <p className="mt-1 text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+              Press Enter for the next word.
             </p>
-          ) : (
-            <p className="mt-2.5 text-[13px] font-bold text-[#C23B3B] dark:text-[#F0A0A0]" style={quicksand}>
-              Accepted answers: {word.accept.join(", ")}
-            </p>
-          )
+          </>
         )}
 
         {/* action */}
