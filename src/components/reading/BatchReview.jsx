@@ -61,6 +61,9 @@ export default function BatchReview({ words, onDone, onBack }) {
   }, [word]);
   const canCheck = meaning.trim().length > 0 && tone != null;
 
+  // placeholder — plays that tone's pronunciation once the backend serves audio
+  const playTone = () => {};
+
   const check = () => canCheck && setChecked(true);
   const next = () => {
     setResults((r) => [
@@ -231,13 +234,14 @@ export default function BatchReview({ words, onDone, onBack }) {
             return (
               <button
                 key={t.id}
-                onClick={() => !checked && setTone(t.id)}
+                onClick={() => { if (!checked) { playTone(t); setTone(t.id); } }}
                 disabled={checked}
                 aria-pressed={selected}
-                className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 px-1 py-3 cursor-pointer transition-colors duration-150 disabled:cursor-default ${cls}`}
+                aria-label={`${t.label} tone`}
+                className={`flex flex-col items-center gap-2 rounded-2xl border-2 px-1 py-4 cursor-pointer transition-colors duration-150 disabled:cursor-default ${cls}`}
               >
                 <ToneContour d={t.d} className="w-9 h-5" />
-                <span className="text-[12px] font-extrabold leading-none" style={quicksand}>{t.label}</span>
+                <SpeakerIcon className="w-5 h-5" />
               </button>
             );
           })}
@@ -364,6 +368,15 @@ function HomeIcon({ className }) {
       <path d="M4 11.5 12 4l8 7.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M6 10v9h12v-9" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       <path d="M10 19v-5h4v5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function SpeakerIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" />
+      <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
