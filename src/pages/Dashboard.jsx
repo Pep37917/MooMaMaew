@@ -162,9 +162,9 @@ export default function Dashboard() {
     <Routes>
       <Route path="/clusters" element={<ClustersRoute onBack={() => navigate("/")} onOpenCluster={startClusterWords} />} />
       <Route path="/clusters/:clusterId" element={<ClusterWordsPage onBack={() => navigate("/clusters")} />} />
-      <Route path="/review" element={<ReviewSession onBack={() => navigate("/")} onReviewedOne={finishOneReview} />} />
+      <Route path="/review" element={<ReviewSession onBack={() => navigate("/")} onReviewedOne={finishOneReview} remaining={reviews.remaining} />} />
       <Route path="/reading" element={<VocabularyReadingSession onBack={() => navigate("/")} onFinish={finishReading} />} />
-      <Route path="/altreview" element={<AlternativeReviewSession onBack={() => navigate("/")} onNextReview={finishOneAltReview} />} />
+      <Route path="/altreview" element={<AlternativeReviewSession onBack={() => navigate("/")} onNextReview={finishOneAltReview} remaining={altReview.remaining} />} />
       <Route path="/milestones" element={<MilestonesPage data={milestones} onBack={() => navigate("/")} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
       <Route path="/" element={

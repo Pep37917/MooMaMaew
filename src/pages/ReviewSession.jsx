@@ -56,7 +56,7 @@ const WORDS = [
 
 const normalize = (s) => s.trim().toLowerCase().replace(/[.!?]+$/, "");
 
-export default function ReviewSession({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`), onReviewedOne = () => {} }) {
+export default function ReviewSession({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`), onReviewedOne = () => {}, remaining }) {
   const { user } = useAuth();
   const [index, setIndex] = useState(0);
   const [dictId, setDictId] = useState(null);
@@ -94,6 +94,19 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
           {user?.name?.[0]?.toUpperCase() || "U"}
         </div>
       </header>
+
+      {/* live counter — ticks down as onReviewedOne fires, so progress is visible
+          without leaving the session; same count Dashboard's Reviews card shows */}
+      {remaining != null && (
+        <div className="relative z-10 flex justify-center pb-5">
+          <span
+            className="inline-flex items-center rounded-full bg-[#F1F8E2] dark:bg-[#16260E] px-4 py-1.5 text-[13px] font-bold text-[#3E7A2E] dark:text-[#A8E06C]"
+            style={quicksand}
+          >
+            {remaining} review{remaining === 1 ? "" : "s"} left
+          </span>
+        </div>
+      )}
 
       {/* key on word id → all answer/reveal/customization state resets on Next */}
       <ReviewCard key={word.id} word={word} onOpenWord={onOpenWord} onOpenComposition={setDictId} isLast={isLast} onReviewedOne={onReviewedOne} onNext={() => setIndex((i) => (i + 1) % WORDS.length)} />

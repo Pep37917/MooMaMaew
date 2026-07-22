@@ -106,6 +106,7 @@ const keycap = (c) => c;
 export default function AlternativeReviewSession({
   onBack,
   onNextReview = () => console.log("→ next alternative review prompt (queue advance built later)"),
+  remaining,
 }) {
   const { user } = useAuth();
   const [dictId, setDictId] = useState(null);
@@ -145,6 +146,19 @@ export default function AlternativeReviewSession({
             {user?.name?.[0]?.toUpperCase() || "U"}
           </div>
         </header>
+
+        {/* live counter — ticks down as onNextReview fires, so progress is visible
+            without leaving the session; same count Dashboard's Alternative Review card shows */}
+        {remaining != null && (
+          <div className="relative z-10 flex justify-center pb-5">
+            <span
+              className="inline-flex items-center rounded-full bg-[#F1F8E2] dark:bg-[#16260E] px-4 py-1.5 text-[13px] font-bold text-[#3E7A2E] dark:text-[#A8E06C]"
+              style={quicksand}
+            >
+              {remaining} review{remaining === 1 ? "" : "s"} left
+            </span>
+          </div>
+        )}
 
         {/* No going back to edit a submitted attempt — once results are in, the sandbox
             fully unmounts (not just hides), so "Next review" always opens a clean slate. */}
