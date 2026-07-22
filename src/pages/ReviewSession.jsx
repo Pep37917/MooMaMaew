@@ -56,7 +56,7 @@ const WORDS = [
 
 const normalize = (s) => s.trim().toLowerCase().replace(/[.!?]+$/, "");
 
-export default function ReviewSession({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
+export default function ReviewSession({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`), onReviewedOne = () => {} }) {
   const { user } = useAuth();
   const [index, setIndex] = useState(0);
   const [dictId, setDictId] = useState(null);
@@ -96,7 +96,7 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
       </header>
 
       {/* key on word id → all answer/reveal/customization state resets on Next */}
-      <ReviewCard key={word.id} word={word} onOpenWord={onOpenWord} onOpenComposition={setDictId} isLast={isLast} onNext={() => setIndex((i) => (i + 1) % WORDS.length)} />
+      <ReviewCard key={word.id} word={word} onOpenWord={onOpenWord} onOpenComposition={setDictId} isLast={isLast} onReviewedOne={onReviewedOne} onNext={() => setIndex((i) => (i + 1) % WORDS.length)} />
     </div>
 
     {dictId && <DictionaryPage entryId={dictId} onBack={() => setDictId(null)} />}
@@ -104,7 +104,7 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
   );
 }
 
-function ReviewCard({ word, onOpenWord, onOpenComposition, isLast, onNext }) {
+function ReviewCard({ word, onOpenWord, onOpenComposition, isLast, onReviewedOne, onNext }) {
   const [value, setValue] = useState("");
   const [answered, setAnswered] = useState(false);
   const [correct, setCorrect] = useState(false);
@@ -127,6 +127,7 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLast, onNext }) {
     });
     setCorrect(accepted.includes(normalize(value)));
     setAnswered(true);
+    onReviewedOne();
   };
 
   return (

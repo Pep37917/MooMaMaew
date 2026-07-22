@@ -42,7 +42,7 @@ export default function Dashboard() {
       { id: "nok",  thai: "นก",  en: "bird", dot: "#4DB6AC" },
     ],
   });
-  const [reviews] = useState({
+  const [reviews, setReviews] = useState({
     remaining: 10,
     streakDays: 69,
     commonMistakes: [
@@ -51,7 +51,7 @@ export default function Dashboard() {
       { id: "tao",   thai: "เต่า", en: "turtle",   accuracy: 90 },
     ],
   });
-  const [altReview] = useState({ remaining: 10, streakDays: 69 });
+  const [altReview, setAltReview] = useState({ remaining: 10, streakDays: 69 });
 
   const [loginStreak] = useState({
     days: 23,
@@ -152,13 +152,19 @@ export default function Dashboard() {
   const goToBlog             = () => console.log("→ Blog page");
   const goToMilestones       = () => navigate("/milestones");
 
+  // Each answered/completed review ticks the matching card's remaining count down by
+  // one — state lives here (not in the session components) so it survives navigating
+  // back to the dashboard and is ready to sync with a real API later.
+  const finishOneReview    = () => setReviews((r) => ({ ...r, remaining: Math.max(0, r.remaining - 1) }));
+  const finishOneAltReview = () => setAltReview((a) => ({ ...a, remaining: Math.max(0, a.remaining - 1) }));
+
   return (
     <Routes>
       <Route path="/clusters" element={<ClustersRoute onBack={() => navigate("/")} onOpenCluster={startClusterWords} />} />
       <Route path="/clusters/:clusterId" element={<ClusterWordsPage onBack={() => navigate("/clusters")} />} />
-      <Route path="/review" element={<ReviewSession onBack={() => navigate("/")} />} />
+      <Route path="/review" element={<ReviewSession onBack={() => navigate("/")} onReviewedOne={finishOneReview} />} />
       <Route path="/reading" element={<VocabularyReadingSession onBack={() => navigate("/")} onFinish={finishReading} />} />
-      <Route path="/altreview" element={<AlternativeReviewSession onBack={() => navigate("/")} />} />
+      <Route path="/altreview" element={<AlternativeReviewSession onBack={() => navigate("/")} onNextReview={finishOneAltReview} />} />
       <Route path="/milestones" element={<MilestonesPage data={milestones} onBack={() => navigate("/")} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
       <Route path="/" element={
