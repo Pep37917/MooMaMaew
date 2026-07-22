@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
+import BatchReview from "../components/reading/BatchReview.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -7,13 +8,17 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 // ── placeholder new-word queue (replace with API fetch) ──
 // e.g. useEffect(() => { fetch("/api/lessons/next").then(r => r.json()).then(setWords) }, [])
 // Each word is read through 3 subpages, in order: word+synonyms, translation+explanation, examples.
+// `tone` (one of mid/low/falling/high/rising) and `accept` (acceptable English meanings)
+// feed the batch review that fires after every BATCH_SIZE words — see BatchReview.jsx.
 const WORDS = [
   {
     id: "mai",
     thai: "ไม่",
     roman: "mâi",
+    tone: "falling",
     synonyms: ["ไม่ใช่", "เปล่า"],
     en: "No, Refusal",
+    accept: ["no", "not", "refusal", "negation"],
     explanation: "Used right before a verb or adjective to negate it — the single most common way to say “no” or “not” in Thai.",
     examples: [
       { thai: "ฉันไม่ชอบกาแฟ", en: "I don't like coffee" },
@@ -25,8 +30,10 @@ const WORDS = [
     id: "muu",
     thai: "หมู",
     roman: "mǔu",
+    tone: "rising",
     synonyms: ["สุกร"],
     en: "Pig, Pork",
+    accept: ["pig", "pork"],
     explanation: "Refers to the animal or its meat — “หมูทอด” is fried pork, one of the most common dishes on a Thai menu.",
     examples: [
       { thai: "ฉันสั่งข้าวหมูทอด", en: "I ordered fried pork with rice" },
@@ -34,37 +41,99 @@ const WORDS = [
       { thai: "แกงหมูอร่อยไหม", en: "Is the pork curry good?" },
     ],
   },
+  {
+    id: "nam",
+    thai: "น้ำ",
+    roman: "náam",
+    tone: "high",
+    synonyms: ["ชล"],
+    en: "Water",
+    accept: ["water"],
+    explanation: "The everyday word for water — also the root of countless compounds like “น้ำแข็ง” (ice) and “น้ำตา” (tears).",
+    examples: [
+      { thai: "ขอน้ำหนึ่งแก้ว", en: "May I have a glass of water" },
+      { thai: "น้ำเย็นไหม", en: "Is the water cold?" },
+      { thai: "ฉันหิวน้ำ", en: "I'm thirsty" },
+    ],
+  },
+  {
+    id: "kin",
+    thai: "กิน",
+    roman: "kin",
+    tone: "mid",
+    synonyms: ["ทาน", "รับประทาน"],
+    en: "Eat",
+    accept: ["eat", "to eat"],
+    explanation: "The casual verb for eating or drinking. In polite settings, swap it for “ทาน” or the formal “รับประทาน”.",
+    examples: [
+      { thai: "กินข้าวหรือยัง", en: "Have you eaten yet?" },
+      { thai: "ฉันกินผลไม้ทุกวัน", en: "I eat fruit every day" },
+      { thai: "อยากกินอะไร", en: "What do you want to eat?" },
+    ],
+  },
+  {
+    id: "paa",
+    thai: "ป่า",
+    roman: "pàa",
+    tone: "low",
+    synonyms: ["พง", "ไพร"],
+    en: "Forest",
+    accept: ["forest", "jungle", "woods"],
+    explanation: "Wild, forested land — “ป่าไม้” means woodland and “สัตว์ป่า” means wild animals.",
+    examples: [
+      { thai: "ในป่ามีต้นไม้เยอะ", en: "There are many trees in the forest" },
+      { thai: "เราเดินเข้าไปในป่า", en: "We walked into the forest" },
+      { thai: "สัตว์ป่าน่ากลัว", en: "Wild animals are scary" },
+    ],
+  },
 ];
 
 const SLIDES_PER_WORD = 3;
 const TOTAL_STEPS = WORDS.length * SLIDES_PER_WORD;
+// After every batch of this many read words, a review quiz fires before continuing.
+const BATCH_SIZE = 5;
 
 export default function VocabularyReadingSession({ onBack, onFinish = (ids) => console.log("→ transfer to daily reviews:", ids) }) {
   const { user } = useAuth();
   const [step, setStep] = useState(0);
+  const [phase, setPhase] = useState("reading"); // "reading" | "review"
 
   const wordIndex = Math.floor(step / SLIDES_PER_WORD);
   const slideIndex = step % SLIDES_PER_WORD;
   const word = WORDS[wordIndex];
   const isFirst = step === 0;
-  const isLastStep = step === TOTAL_STEPS - 1;
+
+  // The batch is the run of words containing the current one; its review fires once the
+  // reader reaches the last slide of the batch's last word (or the very last word).
+  const batchStart = Math.floor(wordIndex / BATCH_SIZE) * BATCH_SIZE;
+  const batchWords = WORDS.slice(batchStart, batchStart + BATCH_SIZE);
+  const batchLastWord = Math.min(batchStart + BATCH_SIZE, WORDS.length) - 1;
+  const isBatchEndSlide = wordIndex === batchLastWord && slideIndex === SLIDES_PER_WORD - 1;
 
   const goPrev = useCallback(() => setStep((s) => Math.max(0, s - 1)), []);
   const goNext = useCallback(() => {
-    setStep((s) => {
-      if (s === TOTAL_STEPS - 1) {
-        onFinish(WORDS.map((w) => w.id));
-        onBack();
-        return s;
-      }
-      return s + 1;
-    });
-  }, [onFinish, onBack]);
+    if (isBatchEndSlide) { setPhase("review"); return; } // hand off to the batch quiz
+    setStep((s) => s + 1);
+  }, [isBatchEndSlide]);
+
+  // Called when a batch review finishes — resume reading at the next batch, or wrap up
+  // the whole session if there are no more words.
+  const finishBatchReview = useCallback(() => {
+    const nextStep = (batchLastWord + 1) * SLIDES_PER_WORD;
+    if (nextStep >= TOTAL_STEPS) {
+      onFinish(WORDS.map((w) => w.id));
+      onBack();
+    } else {
+      setStep(nextStep);
+      setPhase("reading");
+    }
+  }, [batchLastWord, onFinish, onBack]);
 
   // ‹/› arrow keys mirror the on-screen chevrons — skipped whenever a text field has
-  // focus, same guard as the global Cmd+Z listener in UndoContext.jsx (not currently
-  // reachable here since this page has no inputs, but matches the app-wide convention).
+  // focus, same guard as the global Cmd+Z listener in UndoContext.jsx. Only active while
+  // reading; the review phase owns the keyboard (typed meaning, Enter to submit).
   useEffect(() => {
+    if (phase !== "reading") return;
     const onKeyDown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const el = document.activeElement;
@@ -74,7 +143,11 @@ export default function VocabularyReadingSession({ onBack, onFinish = (ids) => c
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [goPrev, goNext]);
+  }, [phase, goPrev, goNext]);
+
+  if (phase === "review") {
+    return <BatchReview words={batchWords} onDone={finishBatchReview} onBack={onBack} />;
+  }
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-white dark:bg-[#0A1424] transition-colors duration-300" style={quicksand}>
@@ -136,13 +209,13 @@ export default function VocabularyReadingSession({ onBack, onFinish = (ids) => c
           {slideIndex === 2 && <ExamplesSlide word={word} />}
         </div>
 
-        {isLastStep ? (
+        {isBatchEndSlide ? (
           <button
             onClick={goNext}
-            className="inline-flex shrink-0 items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-6 sm:px-8 py-3 sm:py-3.5 text-[14px] sm:text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full border-none cursor-pointer bg-[#4E9A46] dark:bg-[#7BC74D] text-white dark:text-[#0A1424] px-6 sm:px-8 py-3 sm:py-3.5 text-[14px] sm:text-[15px] font-extrabold shadow-[0_8px_24px_rgba(78,154,70,0.28)] transition-transform duration-200 hover:-translate-y-0.5"
             style={nunito}
           >
-            Finish <span aria-hidden="true">→</span>
+            Review <span aria-hidden="true">→</span>
           </button>
         ) : (
           <ChevronButton direction="next" onClick={goNext} ariaLabel="Next" />
