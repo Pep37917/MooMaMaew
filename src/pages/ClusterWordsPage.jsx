@@ -2,21 +2,10 @@ import { useNavigate, useParams } from "react-router-dom";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import { CLUSTERS } from "../data/clusters.js";
 import { DICTIONARY, SunsetIcon } from "./DictionaryPage.jsx";
+import { TIERS, tierForPct } from "../utils/masteryTier.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
-
-// Three visual tiers cover four mastery values — sunsetted and mastered share the
-// "Sunsetted" tier here (this page is a cluster overview, not the per-word detail
-// badge on DictionaryPage, which keeps them visually distinct). Icons match
-// DictionaryPage's own MasteryBadge (🌱 for learning, the same sunset mark for
-// sunsetted) — untouched words haven't sprouted anything yet, so no icon.
-const TIERS = {
-  learning:  { label: "Learning",  from: "#7EC8E3", to: "#3E7EC9", icon: "🌱" },
-  sunsetted: { label: "Sunsetted", from: "#F7CE86", to: "#E8853E", icon: "sunset" },
-  untouched: { label: "Untouched", from: "#C3CBD6", to: "#9AA4B0", icon: null },
-};
-const tierOf = (mastery) => (mastery === "learning" || mastery === "untouched" ? mastery : "sunsetted");
 
 // Emoji and the SunsetIcon SVG need different sizing props, so each call site picks
 // its own — `emojiSize` is a text-size class, `svgSize` a width/height class.
@@ -55,7 +44,7 @@ export default function ClusterWordsPage({ onBack, onOpenWord = (id) => console.
   };
 
   const counts = cluster.words.reduce((acc, w) => {
-    const t = tierOf(w.mastery);
+    const t = tierForPct(w.pct);
     acc[t] = (acc[t] || 0) + 1;
     return acc;
   }, {});
@@ -175,7 +164,7 @@ export default function ClusterWordsPage({ onBack, onOpenWord = (id) => console.
 }
 
 function WordBox({ word, onOpenWord }) {
-  const tier = TIERS[tierOf(word.mastery)];
+  const tier = TIERS[tierForPct(word.pct)];
   const dictValid = !!DICTIONARY[word.id];
 
   return (

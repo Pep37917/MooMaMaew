@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useUndo } from "../context/UndoContext.jsx";
+import { TIERS, tierForPct } from "../utils/masteryTier.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -49,7 +50,7 @@ export const DICTIONARY = {
     thai: "เย็น",
     en: "cool / cold",
     roman: "yen",
-    mastery: "sunsetted",
+    pct: 100,
     definition: "cold",
     clusterTags: [
       { cluster: "general", label: "General" },
@@ -81,7 +82,7 @@ export const DICTIONARY = {
     thai: "ตู้",
     en: "cabinet / cupboard",
     roman: "dtûu",
-    mastery: "learning",
+    pct: 45,
     definition: "cabinet",
     clusterTags: [
       { cluster: "work",   label: "Work" },
@@ -113,7 +114,7 @@ export const DICTIONARY = {
     thai: "ตู้เย็น",
     en: "fridge, refrigerator",
     roman: "dtûu-yen",
-    mastery: "learning",
+    pct: 0,
     definition: "fridge",
     clusterTags: [
       { cluster: "general", label: "General" },
@@ -137,7 +138,7 @@ export const DICTIONARY = {
     thai: "เขียว",
     en: "green",
     roman: "khǐao",
-    mastery: "learning",
+    pct: 40,
     definition: "green",
     clusterTags: [
       { cluster: "general", label: "General" },
@@ -332,7 +333,7 @@ function MeaningColumn({ word, onOpenWord, onOpenComposition }) {
           <SpeakerIcon className="w-6 h-6" />
         </button>
         <span className="sm:ml-auto">
-          <MasteryBadge level={word.mastery} />
+          <MasteryBadge pct={word.pct} />
         </span>
       </div>
 
@@ -581,28 +582,19 @@ function LegendDot({ color, label }) {
 }
 
 /* ─────────────────────────── mastery badge ─────────────────────────── */
-function MasteryBadge({ level }) {
-  if (level === "mastered") {
-    return (
-      <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8FD46A] to-[#4E9A46] px-5 py-2.5 shadow-sm">
-        <span className="text-[16px]" aria-hidden="true">🏆</span>
-        <span className="text-[16px] font-black italic text-white" style={nunito}>Mastered</span>
-      </span>
-    );
-  }
-  if (level === "learning") {
-    return (
-      <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#7EC8E3] to-[#5B9FD6] px-5 py-2.5 shadow-sm">
-        <span className="text-[16px]" aria-hidden="true">🌱</span>
-        <span className="text-[16px] font-black italic text-white" style={nunito}>Learning</span>
-      </span>
-    );
-  }
-  // sunsetted
+function MasteryBadge({ pct }) {
+  const tier = TIERS[tierForPct(pct)];
   return (
-    <span className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F7CE86] to-[#F2A961] px-5 py-2.5 shadow-sm">
-      <SunsetIcon className="w-7 h-6" />
-      <span className="text-[16px] font-black italic text-[#B8532E]" style={nunito}>Sunsetted</span>
+    <span
+      className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 shadow-sm"
+      style={{ backgroundImage: `linear-gradient(to right, ${tier.from}, ${tier.to})` }}
+    >
+      {tier.icon === "sunset" ? (
+        <SunsetIcon className="w-7 h-6" />
+      ) : (
+        <span className="text-[16px]" aria-hidden="true">{tier.icon}</span>
+      )}
+      <span className="text-[16px] font-black italic" style={{ ...nunito, color: tier.textColor }}>{tier.label}</span>
     </span>
   );
 }
