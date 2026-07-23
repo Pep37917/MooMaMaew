@@ -1,3 +1,5 @@
+import { tierForPct } from "../../utils/masteryTier.js";
+
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
@@ -18,9 +20,8 @@ export default function ClusterOrb({
   cluster, pos, posLg, size: restSize, sizeLg: restSizeLg,
   isSelected, isDimmed, selectedSize, selectedSizeLg, onSelect,
 }) {
-  const locked = cluster.status === "locked";
-  const mastered = cluster.status === "mastered";
-  const complete = cluster.pct === 100;
+  const locked = tierForPct(cluster.pct) === "locked";
+  const complete = cluster.pct === 100; // same threshold as the "sunset" tier
   const top = isSelected ? "50%" : pos.top;
   const left = isSelected ? "50%" : pos.left;
   const topLg = isSelected ? "50%" : posLg.top;
@@ -92,7 +93,7 @@ export default function ClusterOrb({
           <span className="text-[28cqw] opacity-80 group-hover:opacity-100 group-hover:scale-110 transition-all duration-200" aria-hidden="true">
             {cluster.icon}
           </span>
-          {mastered && (
+          {complete && (
             <span className="absolute top-[6%] right-[6%] flex w-[22%] h-[22%] items-center justify-center rounded-full bg-white shadow-sm">
               <CheckIcon className="w-[55%] h-[55%] text-[#3E7A2E]" />
             </span>
