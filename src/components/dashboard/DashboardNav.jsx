@@ -98,6 +98,22 @@ export default function DashboardNav() {
                   </div>
                 </div>
 
+                {/* View Profile */}
+                <Link
+                  to="/profile"
+                  onClick={() => setOpen(false)}
+                  className="
+                    block w-full text-left no-underline
+                    px-3 py-2.5 rounded-lg mb-0.5
+                    text-[14px] font-bold text-[#3A4658] dark:text-[#D6E2F0]
+                    hover:bg-[#F0F3F6] dark:hover:bg-white/5
+                    transition-colors duration-150
+                  "
+                  style={{ fontFamily: "'Quicksand',sans-serif" }}
+                >
+                  View Profile
+                </Link>
+
                 {/* Sign out */}
                 <button
                   onClick={signOut}
@@ -179,6 +195,21 @@ export default function DashboardNav() {
               </div>
             </div>
           </div>
+
+          <Link
+            to="/profile"
+            onClick={() => setMenuOpen(false)}
+            className="
+              w-full text-center no-underline
+              border border-[#E2E8F0] dark:border-[#243A56] rounded-xl py-2.5
+              text-[14px] font-bold text-[#3A4658] dark:text-[#D6E2F0]
+              hover:bg-[#F0F3F6] dark:hover:bg-white/5
+              transition-colors duration-150
+            "
+            style={{ fontFamily: "'Quicksand',sans-serif" }}
+          >
+            View Profile
+          </Link>
 
           <button
             onClick={() => { signOut(); setMenuOpen(false); }}

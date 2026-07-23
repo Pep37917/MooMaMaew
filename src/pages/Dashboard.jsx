@@ -18,6 +18,7 @@ import ReviewSession from "./ReviewSession.jsx";
 import VocabularyReadingSession from "./VocabularyReadingSession.jsx";
 import AlternativeReviewSession from "./AlternativeReviewSession.jsx";
 import MilestonesPage from "./MilestonesPage.jsx";
+import ProfilePage from "./ProfilePage.jsx";
 
 // Each sub-view is now a real route (see the <Routes> below) rather than local
 // state, so the browser's own back/forward buttons — and Cmd+Z, once it falls
@@ -166,6 +167,15 @@ export default function Dashboard() {
       <Route path="/reading" element={<VocabularyReadingSession onBack={() => navigate("/")} onFinish={finishReading} />} />
       <Route path="/altreview" element={<AlternativeReviewSession onBack={() => navigate("/")} onNextReview={finishOneAltReview} remaining={altReview.remaining} />} />
       <Route path="/milestones" element={<MilestonesPage data={milestones} onBack={() => navigate("/")} />} />
+      <Route path="/profile" element={
+        <ProfilePage
+          onBack={() => navigate("/")}
+          loginStreak={loginStreak}
+          reviewsTotal={reviewsTotal}
+          reviewsAccuracy={reviewsAccuracy}
+          milestones={milestones}
+        />
+      } />
       <Route path="*" element={<Navigate to="/" replace />} />
       <Route path="/" element={
         <div className="relative min-h-screen overflow-hidden bg-[#FBFCF9] dark:bg-[#0A1424] transition-colors duration-300"
