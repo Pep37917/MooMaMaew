@@ -114,11 +114,10 @@ export default function AlternativeReviewSession({
   const { user } = useAuth();
   const [dictId, setDictId] = useState(null);
   // Once the user submits, the evaluation view takes over:
-  // { words: [{id, thai, en, category, color}, …], suggestions: [thai, …] } — words is
-  // every word submitted toward the requirement, in order (recognized ones carry their
-  // word-type tag/color, free-typed ones carry category: null); suggestions is separate —
-  // words the user flagged via "+ Suggest a word" for ones the system doesn't know at all,
-  // which don't count toward the requirement (see SandboxCard).
+  // { words: [{id, thai, en, category, color}, …] } — every word submitted toward the
+  // requirement, in order; recognized ones carry their word-type tag/color, free-typed
+  // ones carry category: null. ResultView owns its own "+ Suggest a word" state
+  // separately (see there) — added after the fact, so it's not part of this payload.
   const [result, setResult] = useState(null);
   const prompt = PROMPTS[0];
 
@@ -190,13 +189,6 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
   const [wordInput, setWordInput] = useState(""); // the single word currently being typed
   const [submitted, setSubmitted] = useState([]); // words submitted so far, in order
   const [duplicate, setDuplicate] = useState(false); // brief "already added" warning
-  // Separate from the submission box — "+ Suggest a word" for vocabulary the system
-  // doesn't recognize at all. These are the user's own words (kept for their own
-  // learning, like Dictionary's User Synonyms) and doubles as feedback for us on what
-  // the word bank is missing; they never count toward `required`.
-  const [suggestions, setSuggestions] = useState([]);
-  const [addingSuggestion, setAddingSuggestion] = useState(false);
-  const [suggestionDraft, setSuggestionDraft] = useState("");
   const [showKeyboard, setShowKeyboard] = useState(true);
   const [litKey, setLitKey] = useState(null);
   const [shiftLock, setShiftLock] = useState(false); // sticky — tapped ⇧ on screen
@@ -272,16 +264,7 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
 
   const removeWord = (id) => setSubmitted((list) => list.filter((w) => w.id !== id));
 
-  const addSuggestion = (e) => {
-    e.preventDefault();
-    const v = suggestionDraft.trim();
-    if (v && !suggestions.includes(v)) setSuggestions((list) => [...list, v]);
-    setSuggestionDraft("");
-    setAddingSuggestion(false);
-  };
-  const removeSuggestion = (s) => setSuggestions((list) => list.filter((x) => x !== s));
-
-  const finish = () => meetsRequirement && onComplete({ words: submitted, suggestions });
+  const finish = () => meetsRequirement && onComplete({ words: submitted });
 
   // Physical typing → Thai. If the OS layout already produces a Thai character, let
   // the native input handle it and just light the key. Otherwise remap the physical
@@ -514,56 +497,6 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
               </div>
             )}
 
-            {/* ── suggest a word — separate from the box above, doesn't count toward
-                 the requirement. Personal vocabulary + feedback on the word bank. ── */}
-            <div className="mt-6 pt-5 border-t border-[#E2E8F0] dark:border-[#243A56]">
-              <h4 className="m-0 mb-1 text-[15px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
-                Know a word we missed?
-              </h4>
-              <p className="m-0 mb-3 text-[12.5px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-                Add it as your own — it's yours to keep, and a suggestion for our word bank.
-              </p>
-              <div className="flex flex-wrap items-center gap-2.5">
-                {suggestions.map((s) => (
-                  <span
-                    key={s}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF9E6] dark:bg-[#2A2410] border border-dashed border-[#F0E4B0] dark:border-[#4A3F1A] pl-3.5 pr-2 py-1.5 text-[14px] font-bold text-[#8A6A20] dark:text-[#F0C878]"
-                    style={quicksand}
-                  >
-                    💡 {s}
-                    <button
-                      onClick={() => removeSuggestion(s)}
-                      aria-label={`Remove suggestion ${s}`}
-                      className="flex items-center justify-center w-4.5 h-4.5 rounded-full bg-black/10 dark:bg-white/10 text-[#8A6A20] dark:text-[#F0C878] border-none cursor-pointer hover:bg-[#D9534F] hover:text-white transition-colors text-[12px] leading-none"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-                {addingSuggestion ? (
-                  <form onSubmit={addSuggestion} className="inline-flex">
-                    <input
-                      autoFocus
-                      value={suggestionDraft}
-                      onChange={(e) => setSuggestionDraft(e.target.value)}
-                      onBlur={addSuggestion}
-                      placeholder="a word in Thai…"
-                      className="w-32 rounded-full bg-white dark:bg-[#0F1E35] border border-[#F0E4B0] dark:border-[#4A3F1A] outline-none px-3.5 py-1.5 text-[14px] text-[#2D3748] dark:text-[#E8F0F8]"
-                      style={quicksand}
-                    />
-                  </form>
-                ) : (
-                  <button
-                    onClick={() => setAddingSuggestion(true)}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#4A5568] dark:bg-[#243A56] px-3.5 py-1.5 text-[13px] font-bold text-white border-none cursor-pointer hover:bg-[#2D3748] transition-colors"
-                    style={quicksand}
-                  >
-                    + Suggest a word
-                  </button>
-                )}
-              </div>
-            </div>
-
             <div className="mt-7 flex justify-center">
               <button
                 onClick={finish}
@@ -583,8 +516,24 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
 
 /* ─────────────────────────── answer evaluation ─────────────────────────── */
 function ResultView({ prompt, result, onOpenWord, onNext }) {
-  const { words, suggestions = [] } = result;
+  const { words } = result;
   const recognizedCount = words.filter((w) => w.category).length;
+  // "+ Suggest a word" — same pattern as Dictionary's User Synonyms, and lives here on
+  // the answer page rather than the input page for the same reason: it's a reflection
+  // on what you just described, not part of composing it, so it doesn't clutter the
+  // submission flow. These are the user's own vocabulary (kept for their own learning)
+  // and doubles as feedback for us on what the word bank is missing.
+  const [suggestions, setSuggestions] = useState([]);
+  const [addingSuggestion, setAddingSuggestion] = useState(false);
+  const [suggestionDraft, setSuggestionDraft] = useState("");
+  const addSuggestion = (e) => {
+    e.preventDefault();
+    const v = suggestionDraft.trim();
+    if (v && !suggestions.includes(v)) setSuggestions((list) => [...list, v]);
+    setSuggestionDraft("");
+    setAddingSuggestion(false);
+  };
+  const removeSuggestion = (s) => setSuggestions((list) => list.filter((x) => x !== s));
 
   const verdict = recognizedCount === 0
     ? { icon: "🌱", title: "Nice try — no recognized words yet", sub: `You submitted ${words.length} word${words.length === 1 ? "" : "s"} — check the example sentences below for inspiration.` }
@@ -656,21 +605,51 @@ function ResultView({ prompt, result, onOpenWord, onNext }) {
             </div>
           </div>
 
-          {suggestions.length > 0 && (
-            <div className="rounded-2xl bg-[#FFF9E6] dark:bg-[#2A2410] border border-dashed border-[#F0E4B0] dark:border-[#4A3F1A] px-5 py-4">
-              <p className="m-0 text-[13px] font-black uppercase tracking-wide text-[#B5740F] dark:text-[#F0C36B]" style={nunito}>💡 Your suggestions</p>
-              <p className="m-0 mt-1.5 text-[14.5px] leading-relaxed text-[#5A4A20] dark:text-[#E0D5A8]" style={quicksand}>
-                Thanks for flagging {suggestions.length === 1 ? "this word" : "these words"} — we&rsquo;ll look at adding {suggestions.length === 1 ? "it" : "them"} to the word bank.
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {suggestions.map((s) => (
-                  <span key={s} className="rounded-full bg-white dark:bg-white/10 px-3 py-1 text-[14px] font-bold text-[#8A6A20] dark:text-[#F0C878]" style={quicksand}>
-                    {s}
-                  </span>
-                ))}
-              </div>
+          <div className="rounded-2xl bg-[#FFF9E6] dark:bg-[#2A2410] border border-dashed border-[#F0E4B0] dark:border-[#4A3F1A] px-5 py-4">
+            <p className="m-0 text-[13px] font-black uppercase tracking-wide text-[#B5740F] dark:text-[#F0C36B]" style={nunito}>💡 Know a word we missed?</p>
+            <p className="m-0 mt-1.5 mb-3 text-[13px] leading-relaxed text-[#5A4A20] dark:text-[#E0D5A8]" style={quicksand}>
+              Add it as your own — it&rsquo;s yours to keep, and a suggestion for our word bank.
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {suggestions.map((s) => (
+                <span
+                  key={s}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-white/10 pl-3.5 pr-2 py-1.5 text-[14px] font-bold text-[#8A6A20] dark:text-[#F0C878]"
+                  style={quicksand}
+                >
+                  {s}
+                  <button
+                    onClick={() => removeSuggestion(s)}
+                    aria-label={`Remove suggestion ${s}`}
+                    className="flex items-center justify-center w-4.5 h-4.5 rounded-full bg-black/10 dark:bg-white/20 text-[#8A6A20] dark:text-[#F0C878] border-none cursor-pointer hover:bg-[#D9534F] hover:text-white transition-colors text-[12px] leading-none"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              {addingSuggestion ? (
+                <form onSubmit={addSuggestion} className="inline-flex">
+                  <input
+                    autoFocus
+                    value={suggestionDraft}
+                    onChange={(e) => setSuggestionDraft(e.target.value)}
+                    onBlur={addSuggestion}
+                    placeholder="a word in Thai…"
+                    className="w-32 rounded-full bg-white dark:bg-[#0F1E35] border border-[#F0E4B0] dark:border-[#4A3F1A] outline-none px-3.5 py-1.5 text-[14px] text-[#2D3748] dark:text-[#E8F0F8]"
+                    style={quicksand}
+                  />
+                </form>
+              ) : (
+                <button
+                  onClick={() => setAddingSuggestion(true)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#4A5568] dark:bg-[#243A56] px-3.5 py-1.5 text-[13px] font-bold text-white border-none cursor-pointer hover:bg-[#2D3748] transition-colors"
+                  style={quicksand}
+                >
+                  + Suggest a word
+                </button>
+              )}
             </div>
-          )}
+          </div>
         </section>
 
         {/* ── right: model answers + tip ── */}
