@@ -627,6 +627,51 @@ function ResultView({ prompt, result, onOpenWord, onNext }) {
             </div>
           </div>
 
+          <div>
+            <div className="flex items-baseline gap-2.5 mb-3">
+              <h3 className="m-0 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+                Possible Answers
+              </h3>
+              <span className="text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                (recognized vocabulary for this image)
+              </span>
+            </div>
+            <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border-2 border-[#E2E8F0] dark:border-[#243A56] px-6 py-5">
+              <div className="flex flex-col gap-4">
+                {prompt.words.map((cat) => (
+                  <div key={cat.id}>
+                    <span
+                      className="inline-block rounded-full px-3 py-1 mb-2 text-[11px] font-bold uppercase tracking-wide text-white"
+                      style={{ background: cat.color }}
+                    >
+                      {cat.category}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {cat.accepted.map((w) => {
+                        const used = words.some((sw) => sw.id === w.id);
+                        return (
+                          <span
+                            key={w.id}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[14px] font-bold ${
+                              used
+                                ? "bg-[#EDEFF2] dark:bg-white/5 border-transparent text-[#8A94A0] dark:text-[#7A8CA0] line-through"
+                                : "bg-white dark:bg-[#0F1E35] border-[#E2E8F0] dark:border-[#243A56] text-[#2D3748] dark:text-[#E8F0F8]"
+                            }`}
+                            style={quicksand}
+                          >
+                            {used && <span aria-hidden="true">✓</span>}
+                            {w.thai}
+                            <span className="text-[12px] font-normal opacity-75">{w.en}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-2xl bg-[#FFF9E6] dark:bg-[#2A2410] border border-dashed border-[#F0E4B0] dark:border-[#4A3F1A] px-5 py-4">
             <p className="m-0 text-[13px] font-black uppercase tracking-wide text-[#B5740F] dark:text-[#F0C36B]" style={nunito}>💡 Know a word we missed?</p>
             <p className="m-0 mt-1.5 mb-3 text-[13px] leading-relaxed text-[#5A4A20] dark:text-[#E0D5A8]" style={quicksand}>
