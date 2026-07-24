@@ -8,14 +8,17 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 // ── placeholder prompt queue (replace with API fetch) ──
 // e.g. useEffect(() => { fetch("/api/alt-reviews/next").then(r => r.json()).then(setPrompt) }, [])
 // `art` keys into ART below — swap for real image URLs once the backend serves them.
+// `required` is how many words the user must submit before moving on — simpler images
+// ask for fewer (3), busier/more complex ones ask for more (5+).
 // `words` groups the prompt's recognized vocabulary by *word type* (noun/adjective/
-// slang…) purely for labeling — the description itself is freestyle. Whichever of a
-// group's `accepted` words shows up anywhere in what the user types gets picked up and
-// tagged with that word type; there's no required word, count, or order.
+// slang…) purely for labeling. Words are submitted one at a time (not a full sentence);
+// whichever submitted word matches an `accepted` entry gets tagged with that word type —
+// unrecognized words still count toward `required`, there's just no tag/color for them.
 const PROMPTS = [
   {
     id: "turtle",
     art: "turtle",
+    required: 3,
     words: [
       {
         id: "noun", category: "Noun", color: "#B678E0",
@@ -111,13 +114,14 @@ export default function AlternativeReviewSession({
   const { user } = useAuth();
   const [dictId, setDictId] = useState(null);
   // Once the user submits, the evaluation view takes over:
-  // { sentence, matched: [{id, thai, en, category, color}, …] } — matched is whichever
-  // recognized vocabulary words turned up in the freestyle sentence, in the order typed.
+  // { words: [{id, thai, en, category, color}, …] } — every word the user submitted, in
+  // submission order; recognized ones carry their word-type tag/color, free-typed ones
+  // carry category: null instead.
   const [result, setResult] = useState(null);
   const prompt = PROMPTS[0];
 
   // The review stays mounted (hidden) while a dictionary subpage is open, so the
-  // typed sentence and tracker state survive the round-trip — same pattern as ReviewSession.
+  // submitted words survive the round-trip — same pattern as ReviewSession.
   return (
     <>
       <div
@@ -180,13 +184,18 @@ export default function AlternativeReviewSession({
 }
 
 function SandboxCard({ prompt, onOpenWord, onComplete }) {
-  const [value, setValue] = useState(""); // the freestyle sentence in progress
+  const required = prompt.required ?? 3;
+  const [wordInput, setWordInput] = useState(""); // the single word currently being typed
+  const [submitted, setSubmitted] = useState([]); // words submitted so far, in order
+  const [duplicate, setDuplicate] = useState(false); // brief "already added" warning
   const [showKeyboard, setShowKeyboard] = useState(true);
   const [litKey, setLitKey] = useState(null);
   const [shiftLock, setShiftLock] = useState(false); // sticky — tapped ⇧ on screen
   const [shiftHeld, setShiftHeld] = useState(false); // momentary — physical Shift held
   const inputRef = useRef(null);
   const flashTimer = useRef(null);
+  const duplicateTimer = useRef(null);
+  const customIdRef = useRef(0); // monotonic — safe across add/remove, unlike list.length
   const shifted = shiftLock || shiftHeld;
 
   // Briefly light up the on-screen key matching the character just typed/clicked.
@@ -197,7 +206,7 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
   };
 
   // Insert at the caret (not append) so on-screen taps and physical keystrokes mix
-  // cleanly even when the user moves the cursor mid-sentence. The caret position is
+  // cleanly even when the user moves the cursor mid-word. The caret position is
   // restored in an effect — setting it inline races React's re-render, which resets
   // the caret to the end when the controlled value changes.
   const caretRef = useRef(null);
@@ -206,23 +215,23 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
       inputRef.current?.setSelectionRange(caretRef.current, caretRef.current);
       caretRef.current = null;
     }
-  }, [value]);
+  }, [wordInput]);
 
   const insertChar = (ch) => {
     const el = inputRef.current;
-    const start = el?.selectionStart ?? value.length;
-    const end = el?.selectionEnd ?? value.length;
+    const start = el?.selectionStart ?? wordInput.length;
+    const end = el?.selectionEnd ?? wordInput.length;
     caretRef.current = start + ch.length;
-    setValue((v) => v.slice(0, start) + ch + v.slice(end));
+    setWordInput((v) => v.slice(0, start) + ch + v.slice(end));
   };
 
   const backspace = () => {
     const el = inputRef.current;
-    const start = el?.selectionStart ?? value.length;
-    const end = el?.selectionEnd ?? value.length;
+    const start = el?.selectionStart ?? wordInput.length;
+    const end = el?.selectionEnd ?? wordInput.length;
     const from = start === end ? Math.max(0, start - 1) : start;
     caretRef.current = from;
-    setValue((v) => v.slice(0, from) + v.slice(end));
+    setWordInput((v) => v.slice(0, from) + v.slice(end));
     flash("⌫");
   };
 
@@ -231,16 +240,45 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
     flash(ch);
   };
 
+  const meetsRequirement = submitted.length >= required;
+
+  // One word per submission: matches against the prompt's word bank get tagged with
+  // their word type/color; anything else still counts toward `required`, just untagged.
+  const submitWord = () => {
+    const trimmed = wordInput.trim();
+    if (!trimmed) return;
+    if (submitted.some((w) => w.thai === trimmed)) {
+      setDuplicate(true);
+      clearTimeout(duplicateTimer.current);
+      duplicateTimer.current = setTimeout(() => setDuplicate(false), 1800);
+      return;
+    }
+    const match = prompt.words
+      .flatMap((cat) => cat.accepted.map((w) => ({ ...w, category: cat.category, color: cat.color })))
+      .find((w) => w.thai === trimmed);
+    customIdRef.current += 1;
+    setSubmitted((list) => [...list, match ?? { id: `custom-${customIdRef.current}`, thai: trimmed, en: null, category: null, color: null }]);
+    setWordInput("");
+  };
+
+  const removeWord = (id) => setSubmitted((list) => list.filter((w) => w.id !== id));
+
+  const finish = () => meetsRequirement && onComplete({ words: submitted });
+
   // Physical typing → Thai. If the OS layout already produces a Thai character, let
   // the native input handle it and just light the key. Otherwise remap the physical
   // key position (e.code) to its Kedmanee character, honoring Shift (held or locked).
   const onKeyDown = (e) => {
     // Not inside a <form> (this input also does its own Kedmanee remap), so Enter
     // needs to be wired up by hand rather than relying on native form submission —
-    // canSubmit/usedWords/submit are declared further down but already assigned by
-    // the time this fires, since it only ever runs from a later keydown event.
+    // submitWord/finish are declared above but already assigned by the time this
+    // fires, since it only ever runs from a later keydown event.
     if (e.key === "Enter") {
-      if (!e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); submit(); }
+      if (!e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        if (wordInput.trim()) submitWord();
+        else if (meetsRequirement) finish();
+      }
       return;
     }
     if (e.key === "Shift") { setShiftHeld(true); return; }
@@ -259,16 +297,7 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
     if (e.key === "Shift") setShiftHeld(false);
   };
 
-  // Freestyle detection: any recognized vocabulary word that shows up anywhere in the
-  // sentence gets picked up, tagged with its word type, and listed in the order it was
-  // typed — there's no required word, count, or order to satisfy.
-  const usedWords = prompt.words
-    .flatMap((cat) => cat.accepted.filter((w) => value.includes(w.thai)).map((w) => ({ ...w, category: cat.category, color: cat.color })))
-    .map((w) => ({ ...w, index: value.indexOf(w.thai) }))
-    .sort((a, b) => a.index - b.index);
-
-  const canSubmit = value.trim().length > 0;
-  const submit = () => canSubmit && onComplete({ sentence: value, matched: usedWords });
+  const pct = Math.min(100, Math.round((submitted.length / required) * 100));
 
   return (
     <>
@@ -287,22 +316,48 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
               How would you describe this image?
             </h2>
             <p className="m-0 mb-5 text-center text-[14px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-              Write freely in Thai — use as much vocabulary as you can.
+              Submit at least {required} words in Thai — one at a time.
             </p>
+
+            {/* progress toward the word requirement */}
+            <div className="max-w-[560px] mx-auto mb-4">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[13px] font-bold text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
+                  {submitted.length} of {required} words
+                </span>
+                {meetsRequirement && (
+                  <span className="text-[12px] font-bold text-[#4E9A46] dark:text-[#7BC74D]" style={quicksand}>
+                    Requirement met ✓
+                  </span>
+                )}
+              </div>
+              <div className="h-2 rounded-full bg-[#EDEFF2] dark:bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-[width] duration-500 bg-linear-to-r from-[#7BD0E8] to-[#54B3D6]"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
 
             <input
               ref={inputRef}
               autoFocus
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
+              value={wordInput}
+              onChange={(e) => setWordInput(e.target.value)}
               onKeyDown={onKeyDown}
               onKeyUp={onKeyUp}
-              placeholder="Describe it in Thai…"
-              className="w-full max-w-[560px] mx-auto block rounded-2xl border-2 border-[#E2E8F0] dark:border-[#243A56] bg-[#F7F9FA] dark:bg-[#0F1E35] outline-none focus:border-[#7BC74D] transition-colors px-6 py-4 text-[18px] text-center text-[#2D3748] dark:text-[#E8F0F8] placeholder:text-[#A5B0BC] dark:placeholder:text-[#5E7290]"
+              placeholder="Type one word…"
+              className={`w-full max-w-[560px] mx-auto block rounded-2xl border-2 bg-[#F7F9FA] dark:bg-[#0F1E35] outline-none transition-colors px-6 py-4 text-[18px] text-center text-[#2D3748] dark:text-[#E8F0F8] placeholder:text-[#A5B0BC] dark:placeholder:text-[#5E7290] ${
+                duplicate ? "border-[#F06A6A]" : "border-[#E2E8F0] dark:border-[#243A56] focus:border-[#7BC74D]"
+              }`}
               style={quicksand}
             />
-            <p className="mt-2.5 text-center text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-              Press Enter to see your results.
+            <p className={`mt-2.5 text-center text-[13px] ${duplicate ? "font-bold text-[#C23B3B] dark:text-[#F0A0A0]" : "text-[#8A94A0] dark:text-[#7A8CA0]"}`} style={quicksand}>
+              {duplicate
+                ? "You've already added that word — try another."
+                : meetsRequirement
+                  ? "Press Enter to add another word, or see your results below."
+                  : "Press Enter to add this word."}
             </p>
 
             {/* keyboard header + toggle */}
@@ -360,7 +415,7 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
             )}
           </section>
 
-          {/* ── right: sentence composition tracker ── */}
+          {/* ── right: submitted word list ── */}
           <aside style={{ animation: "mmm-rise 0.5s 0.1s ease both" }}>
             <div className="flex items-center gap-3.5 mb-6">
               <span
@@ -374,41 +429,54 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
                 Your words
               </h3>
               <span className="ml-auto text-[15px] font-extrabold text-[#7A8696] dark:text-[#8AA6C4]" style={nunito}>
-                {usedWords.length} found
+                {submitted.length} of {required}
               </span>
             </div>
 
-            {usedWords.length > 0 ? (
+            {submitted.length > 0 ? (
               <div className="flex flex-col gap-4">
-                {usedWords.map((w) => {
+                {submitted.map((w) => {
                   const dictValid = !!DICTIONARY[w.id];
+                  const bg = w.color || "#8A94A0";
                   return (
                     <div
                       key={w.id}
                       className="flex items-center gap-3 rounded-2xl bg-[#F0F3F6] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-4 py-3 min-h-[68px]"
                       style={{ animation: "mmm-pop 0.4s cubic-bezier(.34,1.56,.64,1) both" }}
                     >
-                      <span
-                        className="shrink-0 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white"
-                        style={{ ...quicksand, background: w.color }}
-                      >
-                        {w.category}
-                      </span>
+                      {w.category && (
+                        <span
+                          className="shrink-0 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white"
+                          style={{ ...quicksand, background: bg }}
+                        >
+                          {w.category}
+                        </span>
+                      )}
                       <span
                         className="rounded-xl px-5 py-2 text-[20px] font-black text-white shadow-sm"
-                        style={{ ...nunito, background: w.color }}
+                        style={{ ...nunito, background: bg }}
                       >
                         {w.thai}
                       </span>
-                      <span className="text-[17px] font-bold text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
-                        {w.en}
-                      </span>
+                      {w.en && (
+                        <span className="text-[17px] font-bold text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
+                          {w.en}
+                        </span>
+                      )}
+                      <button
+                        onClick={() => removeWord(w.id)}
+                        title={`Remove “${w.thai}”`}
+                        aria-label={`Remove ${w.thai}`}
+                        className="ml-auto flex items-center justify-center w-8 h-8 rounded-full border-none shadow-sm bg-[#E2E8F0] dark:bg-white/10 text-[#5A6A70] dark:text-[#9FB6C0] cursor-pointer hover:bg-[#F06A6A] hover:text-white transition-colors shrink-0"
+                      >
+                        <CrossIcon className="w-4 h-4" />
+                      </button>
                       <button
                         onClick={() => dictValid && onOpenWord(w.id)}
                         disabled={!dictValid}
                         title={dictValid ? `Open “${w.thai}” in the dictionary` : `No dictionary entry for “${w.thai}” yet`}
-                        aria-label={`Open ${w.en} in the dictionary`}
-                        className={`ml-auto flex items-center justify-center w-10 h-10 rounded-full border-none shadow-sm transition-transform duration-200 ${
+                        aria-label={`Open ${w.thai} in the dictionary`}
+                        className={`flex items-center justify-center w-10 h-10 rounded-full border-none shadow-sm transition-transform duration-200 shrink-0 ${
                           dictValid
                             ? "bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] cursor-pointer hover:translate-x-1"
                             : "bg-[#D5DAE0] dark:bg-white/10 text-white/70 dark:text-white/30 cursor-not-allowed"
@@ -423,15 +491,15 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
             ) : (
               <div className="rounded-2xl border-2 border-dashed border-[#D5DAE0] dark:border-[#3A5A7A] px-4 py-8 text-center">
                 <p className="m-0 text-[14px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-                  Start typing — recognized words will show up here as you go.
+                  Submit a word above — it'll show up here.
                 </p>
               </div>
             )}
 
             <div className="mt-7 flex justify-center">
               <button
-                onClick={submit}
-                disabled={!canSubmit}
+                onClick={finish}
+                disabled={!meetsRequirement}
                 className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                 style={nunito}
               >
@@ -446,29 +514,13 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
 }
 
 /* ─────────────────────────── answer evaluation ─────────────────────────── */
-// Splits the sentence into plain/highlighted segments so each matched word renders
-// in its category color inside the user's own sentence.
-function highlightSegments(sentence, positioned) {
-  const sorted = positioned.filter((p) => p && p.index >= 0).sort((a, b) => a.index - b.index);
-  const segs = [];
-  let pos = 0;
-  for (const m of sorted) {
-    if (m.index > pos) segs.push({ text: sentence.slice(pos, m.index) });
-    segs.push({ text: m.thai, color: m.color });
-    pos = m.index + m.thai.length;
-  }
-  if (pos < sentence.length) segs.push({ text: sentence.slice(pos) });
-  return segs;
-}
-
 function ResultView({ prompt, result, onOpenWord, onNext }) {
-  const { sentence, matched } = result;
-  const usedCount = matched.length;
-  const positioned = matched.map((m) => ({ ...m, index: sentence.indexOf(m.thai) }));
+  const { words } = result;
+  const recognizedCount = words.filter((w) => w.category).length;
 
-  const verdict = usedCount === 0
-    ? { icon: "🌱", title: "Nice try — no recognized words yet", sub: "Check the example sentences below for inspiration, then try again." }
-    : { icon: "🎉", title: "Nice description!", sub: `You used ${usedCount} recognized word${usedCount === 1 ? "" : "s"} — see the breakdown below.` };
+  const verdict = recognizedCount === 0
+    ? { icon: "🌱", title: "Nice try — no recognized words yet", sub: `You submitted ${words.length} word${words.length === 1 ? "" : "s"} — check the example sentences below for inspiration.` }
+    : { icon: "🎉", title: "Nice description!", sub: `You submitted ${words.length} word${words.length === 1 ? "" : "s"}, ${recognizedCount} recognized — see the breakdown below.` };
 
   return (
     <div className="relative z-10 mx-auto max-w-[1280px] px-6 lg:px-10 pt-6 pb-16">
@@ -501,63 +553,39 @@ function ResultView({ prompt, result, onOpenWord, onNext }) {
         {/* ── left: the user's answer + composition check ── */}
         <section className="flex flex-col gap-8" style={{ animation: "mmm-rise 0.5s 0.1s ease both" }}>
           <div>
-            <h3 className="m-0 mb-3 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
-              Your answer
-            </h3>
-            <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border-2 border-[#E2E8F0] dark:border-[#243A56] px-6 py-5 text-center">
-              <p className="m-0 text-[24px] leading-relaxed text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
-                {highlightSegments(sentence, positioned).map((seg, i) =>
-                  seg.color ? (
-                    <mark key={i} className="rounded-lg px-1.5 py-0.5 text-white font-bold" style={{ background: seg.color }}>
-                      {seg.text}
-                    </mark>
-                  ) : (
-                    <span key={i}>{seg.text}</span>
-                  )
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div>
             <div className="flex items-baseline gap-2.5 mb-3">
               <h3 className="m-0 text-[19px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
-                Word Composition
+                Your Words
               </h3>
               <span className="text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-                ({usedCount} recognized)
+                ({words.length} submitted{recognizedCount > 0 ? `, ${recognizedCount} recognized` : ""})
               </span>
             </div>
-            {usedCount > 0 ? (
-              <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border-2 border-[#E2E8F0] dark:border-[#243A56] px-6 py-5">
-                <div className="flex flex-wrap items-center gap-3">
-                  {positioned.map((p, i) => {
-                    const dictValid = !!DICTIONARY[p.id];
-                    return (
-                      <button
-                        key={p.id}
-                        onClick={() => dictValid && onOpenWord(p.id)}
-                        disabled={!dictValid}
-                        title={dictValid ? `Open “${p.thai}” in the dictionary` : `No dictionary entry for “${p.thai}” yet`}
-                        className={`flex flex-col items-center gap-0.5 rounded-xl px-4 py-2 border-none text-white shadow-sm transition-transform duration-200 ${
-                          dictValid ? "cursor-pointer hover:-translate-y-0.5" : "cursor-default"
-                        }`}
-                        style={{ background: p.color, animation: `mmm-pop 0.45s ${0.15 + i * 0.1}s cubic-bezier(.34,1.56,.64,1) both` }}
-                      >
-                        <span className="text-[18px] font-black leading-none" style={nunito}>{p.thai}</span>
-                        <span className="text-[10px] font-bold uppercase tracking-wide opacity-90" style={quicksand}>{p.category}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+            <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border-2 border-[#E2E8F0] dark:border-[#243A56] px-6 py-5">
+              <div className="flex flex-wrap items-center gap-3">
+                {words.map((w, i) => {
+                  const dictValid = !!DICTIONARY[w.id];
+                  const bg = w.color || "#8A94A0";
+                  return (
+                    <button
+                      key={w.id}
+                      onClick={() => dictValid && onOpenWord(w.id)}
+                      disabled={!dictValid}
+                      title={dictValid ? `Open “${w.thai}” in the dictionary` : `No dictionary entry for “${w.thai}” yet`}
+                      className={`flex flex-col items-center gap-0.5 rounded-xl px-4 py-2 border-none text-white shadow-sm transition-transform duration-200 ${
+                        dictValid ? "cursor-pointer hover:-translate-y-0.5" : "cursor-default"
+                      }`}
+                      style={{ background: bg, animation: `mmm-pop 0.45s ${0.15 + i * 0.1}s cubic-bezier(.34,1.56,.64,1) both` }}
+                    >
+                      <span className="text-[18px] font-black leading-none" style={nunito}>{w.thai}</span>
+                      {w.category && (
+                        <span className="text-[10px] font-bold uppercase tracking-wide opacity-90" style={quicksand}>{w.category}</span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
-            ) : (
-              <div className="rounded-2xl border-2 border-dashed border-[#C4CEDA] dark:border-[#3A5A7A] px-6 py-6 text-center">
-                <p className="m-0 text-[14px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-                  No recognized vocabulary words in your sentence — check the example sentences for inspiration.
-                </p>
-              </div>
-            )}
+            </div>
           </div>
         </section>
 
@@ -717,6 +745,14 @@ function ArrowIcon({ className }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none">
       <path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function CrossIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
