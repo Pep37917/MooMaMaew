@@ -106,6 +106,123 @@ const ROW_SPACERS = [
 // as a box).
 const keycap = (c) => c;
 
+// Shared Thai virtual-keyboard behavior — Kedmanee remap, shift, caret-aware insertion,
+// lit-key flash — driving a single external text field. Used by both the main word box
+// (SandboxCard) and the "User Synonyms" popup keyboard on the results page (ResultView),
+// so typing behaves identically in both places without duplicating this logic twice.
+// `onEnter` fires on a bare Enter (no modifiers); the hook itself never submits anything.
+function useThaiKeyboard({ value, onChange, inputRef, onEnter }) {
+  const [litKey, setLitKey] = useState(null);
+  const [shiftLock, setShiftLock] = useState(false); // sticky — tapped ⇧ on screen
+  const [shiftHeld, setShiftHeld] = useState(false); // momentary — physical Shift held
+  const flashTimer = useRef(null);
+  const shifted = shiftLock || shiftHeld;
+
+  // Briefly light up the on-screen key matching the character just typed/clicked.
+  const flash = (ch) => {
+    setLitKey(ch);
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setLitKey(null), 350);
+  };
+
+  // Insert at the caret (not append) so on-screen taps and physical keystrokes mix
+  // cleanly even when the user moves the cursor mid-word. The caret position is
+  // restored in an effect — setting it inline races React's re-render, which resets
+  // the caret to the end when the controlled value changes.
+  const caretRef = useRef(null);
+  useEffect(() => {
+    if (caretRef.current != null) {
+      inputRef.current?.setSelectionRange(caretRef.current, caretRef.current);
+      caretRef.current = null;
+    }
+  }, [value, inputRef]);
+
+  const insertChar = (ch) => {
+    const el = inputRef.current;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? value.length;
+    caretRef.current = start + ch.length;
+    onChange(value.slice(0, start) + ch + value.slice(end));
+  };
+
+  const backspace = () => {
+    const el = inputRef.current;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? value.length;
+    const from = start === end ? Math.max(0, start - 1) : start;
+    caretRef.current = from;
+    onChange(value.slice(0, from) + value.slice(end));
+    flash("⌫");
+  };
+
+  const pressKey = (ch) => {
+    insertChar(ch);
+    flash(ch);
+  };
+
+  // Physical typing → Thai. If the OS layout already produces a Thai character, let
+  // the native input handle it and just light the key. Otherwise remap the physical
+  // key position (e.code) to its Kedmanee character, honoring Shift (held or locked).
+  const onKeyDown = (e) => {
+    if (e.key === "Enter") {
+      if (!e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); onEnter?.(); }
+      return;
+    }
+    if (e.key === "Shift") { setShiftHeld(true); return; }
+    if (e.key === "Backspace") { flash("⌫"); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return; // keep shortcuts (⌘A, ⌘R…) intact
+    if (/[฀-๿]/.test(e.key)) { flash(e.key); return; }
+    if (e.key === " ") { flash(" "); return; }
+    const k = CODE_MAP[e.code];
+    if (k) {
+      e.preventDefault();
+      pressKey(e.shiftKey || shiftLock ? k.s : k.n);
+    }
+  };
+
+  const onKeyUp = (e) => {
+    if (e.key === "Shift") setShiftHeld(false);
+  };
+
+  const keyboard = (
+    <div className="rounded-2xl bg-[#EDEFF2] dark:bg-white/5 border border-[#E2E8F0] dark:border-[#243A56] p-2.5 flex flex-col gap-1.5">
+      {KEY_ROWS.map((row, r) => (
+        <div key={r} className="flex gap-1.5">
+          {r === 3 ? (
+            <ShiftKey active={shifted} onPress={() => setShiftLock((s) => !s)} />
+          ) : (
+            ROW_SPACERS[r].l > 0 && <Spacer flex={ROW_SPACERS[r].l} />
+          )}
+          {row.map((k) => (
+            <Key
+              key={k.code}
+              lit={litKey === k.n || litKey === k.s}
+              onPress={(e) => pressKey(shifted || e.shiftKey ? k.s : k.n)}
+              label={keycap(shifted ? k.s : k.n)}
+              shiftLabel={keycap(shifted ? k.n : k.s)}
+            />
+          ))}
+          {r === 0 ? (
+            <Key wide={1.4} lit={litKey === "⌫"} label="⌫" onPress={backspace} />
+          ) : r === 3 ? (
+            <ShiftKey active={shifted} onPress={() => setShiftLock((s) => !s)} />
+          ) : (
+            ROW_SPACERS[r].r > 0 && <Spacer flex={ROW_SPACERS[r].r} />
+          )}
+        </div>
+      ))}
+      {/* bottom row: space bar */}
+      <div className="flex gap-1.5">
+        <Spacer flex={2.2} />
+        <Key wide={5.5} lit={litKey === " "} label="space" small onPress={() => pressKey(" ")} />
+        <Spacer flex={2.2} />
+      </div>
+    </div>
+  );
+
+  return { onKeyDown, onKeyUp, keyboard };
+}
+
 export default function AlternativeReviewSession({
   onBack,
   onNextReview = () => console.log("→ next alternative review prompt (queue advance built later)"),
@@ -116,7 +233,7 @@ export default function AlternativeReviewSession({
   // Once the user submits, the evaluation view takes over:
   // { words: [{id, thai, en, category, color}, …] } — every word submitted toward the
   // requirement, in order; recognized ones carry their word-type tag/color, free-typed
-  // ones carry category: null. ResultView owns its own "+ Suggest a word" state
+  // ones carry category: null. ResultView owns its own "User Synonyms" state
   // separately (see there) — added after the fact, so it's not part of this payload.
   const [result, setResult] = useState(null);
   const prompt = PROMPTS[0];
@@ -190,56 +307,9 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
   const [submitted, setSubmitted] = useState([]); // words submitted so far, in order
   const [duplicate, setDuplicate] = useState(false); // brief "already added" warning
   const [showKeyboard, setShowKeyboard] = useState(true);
-  const [litKey, setLitKey] = useState(null);
-  const [shiftLock, setShiftLock] = useState(false); // sticky — tapped ⇧ on screen
-  const [shiftHeld, setShiftHeld] = useState(false); // momentary — physical Shift held
   const inputRef = useRef(null);
-  const flashTimer = useRef(null);
   const duplicateTimer = useRef(null);
   const customIdRef = useRef(0); // monotonic — safe across add/remove, unlike list.length
-  const shifted = shiftLock || shiftHeld;
-
-  // Briefly light up the on-screen key matching the character just typed/clicked.
-  const flash = (ch) => {
-    setLitKey(ch);
-    clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setLitKey(null), 350);
-  };
-
-  // Insert at the caret (not append) so on-screen taps and physical keystrokes mix
-  // cleanly even when the user moves the cursor mid-word. The caret position is
-  // restored in an effect — setting it inline races React's re-render, which resets
-  // the caret to the end when the controlled value changes.
-  const caretRef = useRef(null);
-  useEffect(() => {
-    if (caretRef.current != null) {
-      inputRef.current?.setSelectionRange(caretRef.current, caretRef.current);
-      caretRef.current = null;
-    }
-  }, [wordInput]);
-
-  const insertChar = (ch) => {
-    const el = inputRef.current;
-    const start = el?.selectionStart ?? wordInput.length;
-    const end = el?.selectionEnd ?? wordInput.length;
-    caretRef.current = start + ch.length;
-    setWordInput((v) => v.slice(0, start) + ch + v.slice(end));
-  };
-
-  const backspace = () => {
-    const el = inputRef.current;
-    const start = el?.selectionStart ?? wordInput.length;
-    const end = el?.selectionEnd ?? wordInput.length;
-    const from = start === end ? Math.max(0, start - 1) : start;
-    caretRef.current = from;
-    setWordInput((v) => v.slice(0, from) + v.slice(end));
-    flash("⌫");
-  };
-
-  const pressKey = (ch) => {
-    insertChar(ch);
-    flash(ch);
-  };
 
   const meetsRequirement = submitted.length >= required;
 
@@ -266,37 +336,14 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
 
   const finish = () => meetsRequirement && onComplete({ words: submitted });
 
-  // Physical typing → Thai. If the OS layout already produces a Thai character, let
-  // the native input handle it and just light the key. Otherwise remap the physical
-  // key position (e.code) to its Kedmanee character, honoring Shift (held or locked).
-  const onKeyDown = (e) => {
-    // Not inside a <form> (this input also does its own Kedmanee remap), so Enter
-    // needs to be wired up by hand rather than relying on native form submission —
-    // submitWord/finish are declared above but already assigned by the time this
-    // fires, since it only ever runs from a later keydown event.
-    if (e.key === "Enter") {
-      if (!e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        if (wordInput.trim()) submitWord();
-        else if (meetsRequirement) finish();
-      }
-      return;
-    }
-    if (e.key === "Shift") { setShiftHeld(true); return; }
-    if (e.key === "Backspace") { flash("⌫"); return; }
-    if (e.metaKey || e.ctrlKey || e.altKey) return; // keep shortcuts (⌘A, ⌘R…) intact
-    if (/[\u0E00-\u0E7F]/.test(e.key)) { flash(e.key); return; }
-    if (e.key === " ") { flash(" "); return; }
-    const k = CODE_MAP[e.code];
-    if (k) {
-      e.preventDefault();
-      pressKey(e.shiftKey || shiftLock ? k.s : k.n);
-    }
-  };
-
-  const onKeyUp = (e) => {
-    if (e.key === "Shift") setShiftHeld(false);
-  };
+  // Enter with text in the box submits that word; Enter on an empty box jumps to
+  // results once the requirement is already met.
+  const { onKeyDown, onKeyUp, keyboard } = useThaiKeyboard({
+    value: wordInput,
+    onChange: setWordInput,
+    inputRef,
+    onEnter: () => { if (wordInput.trim()) submitWord(); else if (meetsRequirement) finish(); },
+  });
 
   const pct = Math.min(100, Math.round((submitted.length / required) * 100));
 
@@ -377,41 +424,8 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
             </div>
 
             {showKeyboard && (
-              <div
-                className="max-w-[720px] mx-auto rounded-2xl bg-[#EDEFF2] dark:bg-white/5 border border-[#E2E8F0] dark:border-[#243A56] p-2.5 flex flex-col gap-1.5"
-                style={{ animation: "mmm-rise 0.4s ease both" }}
-              >
-                {KEY_ROWS.map((row, r) => (
-                  <div key={r} className="flex gap-1.5">
-                    {r === 3 ? (
-                      <ShiftKey active={shifted} onPress={() => setShiftLock((s) => !s)} />
-                    ) : (
-                      ROW_SPACERS[r].l > 0 && <Spacer flex={ROW_SPACERS[r].l} />
-                    )}
-                    {row.map((k) => (
-                      <Key
-                        key={k.code}
-                        lit={litKey === k.n || litKey === k.s}
-                        onPress={(e) => pressKey(shifted || e.shiftKey ? k.s : k.n)}
-                        label={keycap(shifted ? k.s : k.n)}
-                        shiftLabel={keycap(shifted ? k.n : k.s)}
-                      />
-                    ))}
-                    {r === 0 ? (
-                      <Key wide={1.4} lit={litKey === "⌫"} label="⌫" onPress={backspace} />
-                    ) : r === 3 ? (
-                      <ShiftKey active={shifted} onPress={() => setShiftLock((s) => !s)} />
-                    ) : (
-                      ROW_SPACERS[r].r > 0 && <Spacer flex={ROW_SPACERS[r].r} />
-                    )}
-                  </div>
-                ))}
-                {/* bottom row: space bar */}
-                <div className="flex gap-1.5">
-                  <Spacer flex={2.2} />
-                  <Key wide={5.5} lit={litKey === " "} label="space" small onPress={() => pressKey(" ")} />
-                  <Spacer flex={2.2} />
-                </div>
+              <div className="max-w-[720px] mx-auto" style={{ animation: "mmm-rise 0.4s ease both" }}>
+                {keyboard}
               </div>
             )}
           </section>
@@ -518,22 +532,30 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
 function ResultView({ prompt, result, onOpenWord, onNext }) {
   const { words } = result;
   const recognizedCount = words.filter((w) => w.category).length;
-  // "+ Suggest a word" — same pattern as Dictionary's User Synonyms, and lives here on
-  // the answer page rather than the input page for the same reason: it's a reflection
-  // on what you just described, not part of composing it, so it doesn't clutter the
+  // "User Synonyms" — same feature/pattern as Dictionary's, and lives here on the
+  // answer page rather than the input page for the same reason: it's a reflection on
+  // what you just described, not part of composing it, so it doesn't clutter the
   // submission flow. These are the user's own vocabulary (kept for their own learning)
   // and doubles as feedback for us on what the word bank is missing.
   const [suggestions, setSuggestions] = useState([]);
   const [addingSuggestion, setAddingSuggestion] = useState(false);
   const [suggestionDraft, setSuggestionDraft] = useState("");
-  const addSuggestion = (e) => {
-    e.preventDefault();
+  const suggestionInputRef = useRef(null);
+  const addSuggestion = () => {
     const v = suggestionDraft.trim();
     if (v && !suggestions.includes(v)) setSuggestions((list) => [...list, v]);
     setSuggestionDraft("");
-    setAddingSuggestion(false);
+    setAddingSuggestion(false); // also hides the popup keyboard, tied to this same flag
   };
   const removeSuggestion = (s) => setSuggestions((list) => list.filter((x) => x !== s));
+  // Popup keyboard for the synonym box — shown only while adding (see JSX below), and
+  // dismissed the moment a word is submitted since addSuggestion() clears addingSuggestion.
+  const { onKeyDown: onSynKeyDown, onKeyUp: onSynKeyUp, keyboard: synKeyboard } = useThaiKeyboard({
+    value: suggestionDraft,
+    onChange: setSuggestionDraft,
+    inputRef: suggestionInputRef,
+    onEnter: addSuggestion,
+  });
 
   const verdict = recognizedCount === 0
     ? { icon: "🌱", title: "Nice try — no recognized words yet", sub: `You submitted ${words.length} word${words.length === 1 ? "" : "s"} — check the example sentences below for inspiration.` }
@@ -610,45 +632,53 @@ function ResultView({ prompt, result, onOpenWord, onNext }) {
             <p className="m-0 mt-1.5 mb-3 text-[13px] leading-relaxed text-[#5A4A20] dark:text-[#E0D5A8]" style={quicksand}>
               Add it as your own — it&rsquo;s yours to keep, and a suggestion for our word bank.
             </p>
-            <div className="flex flex-wrap items-center gap-2.5">
-              {suggestions.map((s) => (
-                <span
-                  key={s}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-white/10 pl-3.5 pr-2 py-1.5 text-[14px] font-bold text-[#8A6A20] dark:text-[#F0C878]"
-                  style={quicksand}
-                >
-                  {s}
-                  <button
-                    onClick={() => removeSuggestion(s)}
-                    aria-label={`Remove suggestion ${s}`}
-                    className="flex items-center justify-center w-4.5 h-4.5 rounded-full bg-black/10 dark:bg-white/20 text-[#8A6A20] dark:text-[#F0C878] border-none cursor-pointer hover:bg-[#D9534F] hover:text-white transition-colors text-[12px] leading-none"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              {addingSuggestion ? (
-                <form onSubmit={addSuggestion} className="inline-flex">
-                  <input
-                    autoFocus
-                    value={suggestionDraft}
-                    onChange={(e) => setSuggestionDraft(e.target.value)}
-                    onBlur={addSuggestion}
-                    placeholder="a word in Thai…"
-                    className="w-32 rounded-full bg-white dark:bg-[#0F1E35] border border-[#F0E4B0] dark:border-[#4A3F1A] outline-none px-3.5 py-1.5 text-[14px] text-[#2D3748] dark:text-[#E8F0F8]"
+
+            {suggestions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2.5 mb-3">
+                {suggestions.map((s) => (
+                  <span
+                    key={s}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-white/10 pl-3.5 pr-2 py-1.5 text-[14px] font-bold text-[#8A6A20] dark:text-[#F0C878]"
                     style={quicksand}
-                  />
-                </form>
-              ) : (
-                <button
-                  onClick={() => setAddingSuggestion(true)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#4A5568] dark:bg-[#243A56] px-3.5 py-1.5 text-[13px] font-bold text-white border-none cursor-pointer hover:bg-[#2D3748] transition-colors"
+                  >
+                    {s}
+                    <button
+                      onClick={() => removeSuggestion(s)}
+                      aria-label={`Remove suggestion ${s}`}
+                      className="flex items-center justify-center w-4.5 h-4.5 rounded-full bg-black/10 dark:bg-white/20 text-[#8A6A20] dark:text-[#F0C878] border-none cursor-pointer hover:bg-[#D9534F] hover:text-white transition-colors text-[12px] leading-none"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {addingSuggestion ? (
+              <div>
+                <input
+                  ref={suggestionInputRef}
+                  autoFocus
+                  value={suggestionDraft}
+                  onChange={(e) => setSuggestionDraft(e.target.value)}
+                  onKeyDown={onSynKeyDown}
+                  onKeyUp={onSynKeyUp}
+                  onBlur={addSuggestion}
+                  placeholder="a word in Thai…"
+                  className="w-full max-w-56 rounded-full bg-white dark:bg-[#0F1E35] border border-[#F0E4B0] dark:border-[#4A3F1A] outline-none px-4 py-2 text-[14px] text-[#2D3748] dark:text-[#E8F0F8]"
                   style={quicksand}
-                >
-                  + Suggest a word
-                </button>
-              )}
-            </div>
+                />
+                <div className="mt-2.5 max-w-[520px]">{synKeyboard}</div>
+              </div>
+            ) : (
+              <button
+                onClick={() => setAddingSuggestion(true)}
+                className="inline-flex items-center gap-1 rounded-full bg-[#4A5568] dark:bg-[#243A56] px-3.5 py-1.5 text-[13px] font-bold text-white border-none cursor-pointer hover:bg-[#2D3748] transition-colors"
+                style={quicksand}
+              >
+                + User Synonyms
+              </button>
+            )}
           </div>
         </section>
 
