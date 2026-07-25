@@ -7,20 +7,28 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
  */
 export default function LoginStreakCard({ data }) {
   return (
-    <section className="relative flex-1 flex flex-col rounded-[28px] overflow-hidden">
+    <section className="relative flex-1 flex flex-col rounded-[20px] overflow-hidden">
 
       {/* ── header band ── */}
-      <div className="flex items-center justify-between gap-4 flex-wrap bg-gradient-to-r from-[#CFE8A6] to-[#E1F1CB] dark:from-[#1E3323] dark:to-[#182A1D] px-7 py-4 transition-colors duration-300">
-        <div>
-          <h2 className="m-0 text-[23px] font-black text-[#1F3315] dark:text-[#EFF7E8]" style={nunito}>
-            Login Streak
-          </h2>
-          <p className="m-0 mt-0.5 text-[13px] italic text-[#4A6A38] dark:text-[#A8BCA0]" style={quicksand}>
-            See you tomorrow!
-          </p>
+      <div className="relative flex items-center justify-between gap-4 flex-wrap bg-gradient-to-r from-[#CFE8A6] to-[#E1F1CB] dark:from-[#1E3323] dark:to-[#182A1D] px-7 py-4 transition-colors duration-300 overflow-hidden">
+        <svg aria-hidden="true" viewBox="0 0 140 100" className="pointer-events-none absolute -top-4 -right-4 w-36 h-24 opacity-40 dark:opacity-20">
+          <path d="M10 70 Q40 20 90 30 Q130 38 130 10" fill="none" stroke="#1E8C63" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="1 9" />
+        </svg>
+        <div className="relative flex items-center gap-3">
+          <span className="flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-[#0F1E35] shadow-sm text-[17px]" aria-hidden="true">
+            🔥
+          </span>
+          <div>
+            <h2 className="m-0 text-[23px] font-black text-[#1F3315] dark:text-[#EFF7E8]" style={nunito}>
+              Login Streak
+            </h2>
+            <p className="m-0 mt-0.5 text-[13px] italic text-[#4A6A38] dark:text-[#A8BCA0]" style={quicksand}>
+              See you tomorrow!
+            </p>
+          </div>
         </div>
         <span
-          className="inline-flex items-center rounded-full bg-white dark:bg-[#0F1E35] px-5 py-2 text-[20px] font-black text-[#1E8C63] dark:text-[#7BE0B0] shadow-[0_2px_10px_rgba(0,0,0,0.08)]"
+          className="relative inline-flex items-center rounded-full bg-white dark:bg-[#0F1E35] px-5 py-2 text-[20px] font-black text-[#1E8C63] dark:text-[#7BE0B0] shadow-[0_2px_10px_rgba(0,0,0,0.08)]"
           style={nunito}
         >
           {data.days} days

@@ -10,14 +10,17 @@ export default function NoticeBoardCard({ notices, onVisitBlog }) {
   const latest = notices[0];
 
   return (
-    <section className="relative flex flex-col rounded-[28px] overflow-hidden">
+    <section className="relative flex flex-col rounded-[20px] overflow-hidden">
 
         {/* ── header band ── */}
-        <div className="flex items-center gap-3 bg-gradient-to-r from-[#BFE4F0] to-[#D9F1F8] dark:from-[#14303E] dark:to-[#10222E] px-6 py-3 transition-colors duration-300">
-          <span className="flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-[#0F1E35] shadow-sm text-[#2F7A9E] dark:text-[#7BC9E2]">
+        <div className="relative flex items-center gap-3 bg-gradient-to-r from-[#BFE4F0] to-[#D9F1F8] dark:from-[#14303E] dark:to-[#10222E] px-6 py-3 transition-colors duration-300 overflow-hidden">
+          <svg aria-hidden="true" viewBox="0 0 140 100" className="pointer-events-none absolute -top-4 -right-4 w-36 h-24 opacity-40 dark:opacity-20">
+            <path d="M10 70 Q40 20 90 30 Q130 38 130 10" fill="none" stroke="#3388AA" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="1 9" />
+          </svg>
+          <span className="relative flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-[#0F1E35] shadow-sm text-[#2F7A9E] dark:text-[#7BC9E2]">
             <MegaphoneIcon className="w-5.5 h-5.5" />
           </span>
-          <div>
+          <div className="relative">
             <h2 className="m-0 text-[23px] font-black text-[#12384A] dark:text-[#DFF0F6]" style={nunito}>
               Notice Board
             </h2>
@@ -28,9 +31,12 @@ export default function NoticeBoardCard({ notices, onVisitBlog }) {
         </div>
 
         {/* ── body — just the latest entry ── */}
-        <div className="bg-[#E8F7FB] dark:bg-[#10222E] px-6 py-5 transition-colors duration-300">
+        <div className="relative bg-[#E8F7FB] dark:bg-[#10222E] px-6 py-5 transition-colors duration-300 overflow-hidden">
+          <svg aria-hidden="true" viewBox="0 0 80 80" className="pointer-events-none absolute -bottom-6 -right-6 w-24 h-24 opacity-30 dark:opacity-15">
+            <circle cx="40" cy="40" r="38" fill="none" stroke="#3388AA" strokeWidth="2" strokeDasharray="3 7" />
+          </svg>
           {latest && (
-            <div>
+            <div className="relative">
               <div className="flex items-center gap-2 flex-wrap mb-2">
                 <span
                   className="inline-flex items-center rounded-full px-3 py-1 text-[13px] font-black bg-linear-to-r from-[#3388AA] to-[#5FAEC9] text-white"
@@ -42,9 +48,10 @@ export default function NoticeBoardCard({ notices, onVisitBlog }) {
                   {latest.date}
                 </span>
               </div>
-              <ul className="m-0 pl-4 list-disc marker:text-[#3388AA]/60 dark:marker:text-[#7BC9E2]/60">
+              <ul className="m-0 pl-0 list-none flex flex-col gap-1.5">
                 {latest.items.map((item, j) => (
-                  <li key={j} className="text-[14px] text-[#1E3540] dark:text-[#C9DEE6]" style={quicksand}>
+                  <li key={j} className="flex items-start gap-2 text-[14px] text-[#1E3540] dark:text-[#C9DEE6]" style={quicksand}>
+                    <span className="mt-[7px] w-1.5 h-1.5 rounded-full bg-linear-to-r from-[#3388AA] to-[#5FAEC9] shrink-0" aria-hidden="true" />
                     {item}
                   </li>
                 ))}

@@ -7,11 +7,17 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
  */
 export default function ClusterCompletionBand({ data, onSeeAll, onOpenCluster }) {
   return (
-    <section className="relative rounded-[28px] overflow-hidden">
+    <section className="relative rounded-[20px] overflow-hidden">
 
         {/* ── header band ── */}
-        <div className="flex items-center justify-between gap-4 flex-wrap bg-gradient-to-r from-[#F2B2CE] to-[#F9D3E1] dark:from-[#331521] dark:to-[#2A1119] px-7 py-4 transition-colors duration-300">
-          <div className="flex items-center gap-3">
+        <div className="relative flex items-center justify-between gap-4 flex-wrap bg-gradient-to-r from-[#F2B2CE] to-[#F9D3E1] dark:from-[#331521] dark:to-[#2A1119] px-7 py-4 transition-colors duration-300 overflow-hidden">
+          <svg aria-hidden="true" viewBox="0 0 140 100" className="pointer-events-none absolute -top-4 -right-4 w-36 h-24 opacity-40 dark:opacity-20">
+            <path d="M10 70 Q40 20 90 30 Q130 38 130 10" fill="none" stroke="#B23D74" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="1 9" />
+          </svg>
+          <div className="relative flex items-center gap-3">
+            <span className="flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-[#0F1E35] shadow-sm text-[#B23D74] dark:text-[#F0A3C4]">
+              <ClusterIcon className="w-5.5 h-5.5" />
+            </span>
             <h2 className="m-0 text-[23px] font-black text-[#4A1E32] dark:text-[#F5DCE6]" style={nunito}>
               Clusters towards Completion
             </h2>
@@ -24,7 +30,7 @@ export default function ClusterCompletionBand({ data, onSeeAll, onOpenCluster })
           </div>
           <button
             onClick={onSeeAll}
-            className="bg-transparent border-none cursor-pointer text-[15px] font-extrabold text-[#7A2A4E] dark:text-[#F0A3C4] hover:opacity-70 transition-opacity"
+            className="relative bg-transparent border-none cursor-pointer text-[15px] font-extrabold text-[#7A2A4E] dark:text-[#F0A3C4] hover:opacity-70 transition-opacity"
             style={quicksand}
           >
             See all <span aria-hidden="true">›</span>
@@ -32,14 +38,27 @@ export default function ClusterCompletionBand({ data, onSeeAll, onOpenCluster })
         </div>
 
         {/* ── body ── */}
-        <div className="bg-[#FCE4EC] dark:bg-[#231018] px-7 py-5 transition-colors duration-300">
-          <div className="flex gap-5 overflow-x-auto pb-2 -mx-2 px-2 snap-x snap-mandatory">
+        <div className="relative bg-[#FCE4EC] dark:bg-[#231018] px-7 py-5 transition-colors duration-300 overflow-hidden">
+          <svg aria-hidden="true" viewBox="0 0 80 80" className="pointer-events-none absolute -bottom-6 -right-6 w-24 h-24 opacity-30 dark:opacity-15">
+            <circle cx="40" cy="40" r="38" fill="none" stroke="#B23D74" strokeWidth="2" strokeDasharray="3 7" />
+          </svg>
+          <div className="relative flex gap-5 overflow-x-auto pb-2 -mx-2 px-2 snap-x snap-mandatory">
             {data.clusters.map((cl, i) => (
               <ClusterGroup key={cl.id} cluster={cl} index={i} onOpen={() => onOpenCluster(cl.id)} />
             ))}
           </div>
         </div>
     </section>
+  );
+}
+
+function ClusterIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <circle cx="8" cy="8" r="4.5" fill="currentColor" opacity="0.55" />
+      <circle cx="16.5" cy="8.5" r="3.6" fill="currentColor" opacity="0.75" />
+      <circle cx="12" cy="16" r="4.2" fill="currentColor" />
+    </svg>
   );
 }
 

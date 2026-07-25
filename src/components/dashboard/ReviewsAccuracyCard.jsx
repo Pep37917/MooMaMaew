@@ -24,14 +24,17 @@ export default function ReviewsAccuracyCard({ data }) {
   const offset = C - (pct / 100) * C;
 
   return (
-    <section className="relative flex flex-col rounded-[28px] overflow-hidden">
+    <section className="relative flex flex-col rounded-[20px] overflow-hidden">
 
         {/* ── header band ── */}
-        <div className="flex items-center gap-3 bg-gradient-to-r from-[#CFE8A6] to-[#E1F1CB] dark:from-[#1E3323] dark:to-[#182A1D] px-6 py-3 transition-colors duration-300">
-          <span className="flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-[#0F1E35] shadow-sm text-[#3E7A2E] dark:text-[#A8E06C]">
+        <div className="relative flex items-center gap-3 bg-gradient-to-r from-[#CFE8A6] to-[#E1F1CB] dark:from-[#1E3323] dark:to-[#182A1D] px-6 py-3 transition-colors duration-300 overflow-hidden">
+          <svg aria-hidden="true" viewBox="0 0 140 100" className="pointer-events-none absolute -top-4 -right-4 w-36 h-24 opacity-40 dark:opacity-20">
+            <path d="M10 70 Q40 20 90 30 Q130 38 130 10" fill="none" stroke="#3E7A2E" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="1 9" />
+          </svg>
+          <span className="relative flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-[#0F1E35] shadow-sm text-[#3E7A2E] dark:text-[#A8E06C]">
             <TargetIcon className="w-5.5 h-5.5" />
           </span>
-          <div>
+          <div className="relative">
             <h2 className="m-0 text-[23px] font-black text-[#1F3315] dark:text-[#EFF7E8]" style={nunito}>
               Reviews Accuracy
             </h2>

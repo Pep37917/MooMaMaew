@@ -33,7 +33,7 @@ function tier(pct) {
  */
 export default function LessonPanel({ data, onContinue, onSeeAllClusters, onOpenCluster, onOpenIndex, onOpenWord }) {
   return (
-    <section className="relative flex-1 min-w-0 flex flex-col rounded-[28px] overflow-hidden">
+    <section className="relative flex-1 min-w-0 flex flex-col rounded-[20px] overflow-hidden">
 
         {/* ── Header zone ─────────────────────────────────────── */}
         <div className="relative bg-[#EDF6E1] dark:bg-[#15251A] px-7 pt-6 pb-6 flex items-start gap-5 transition-colors duration-300 overflow-hidden">

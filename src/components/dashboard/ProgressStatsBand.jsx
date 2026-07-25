@@ -8,7 +8,7 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
  */
 export default function ProgressStatsBand({ data }) {
   return (
-    <section className="relative rounded-[28px] overflow-hidden bg-gradient-to-r from-[#EFF3D2] via-[#E2F0DE] to-[#D3E7F1] dark:from-[#1B2418] dark:via-[#182620] dark:to-[#132430] transition-colors duration-300">
+    <section className="relative rounded-[20px] overflow-hidden bg-gradient-to-r from-[#EFF3D2] via-[#E2F0DE] to-[#D3E7F1] dark:from-[#1B2418] dark:via-[#182620] dark:to-[#132430] transition-colors duration-300">
 
       {/* decorative sparkle dots, consistent with dashboard ambience */}
       <span className="pointer-events-none absolute top-5 right-10 w-2 h-2 rounded-full bg-white/70" style={{ animation: "sparkle 3s ease-in-out infinite", animationDelay: "0.4s" }} aria-hidden="true" />

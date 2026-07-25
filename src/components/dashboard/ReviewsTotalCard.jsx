@@ -7,14 +7,17 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
  */
 export default function ReviewsTotalCard({ data }) {
   return (
-    <section className="relative flex-1 flex flex-col rounded-[28px] overflow-hidden">
+    <section className="relative flex-1 flex flex-col rounded-[20px] overflow-hidden">
 
       {/* ── header band ── */}
-      <div className="flex items-center gap-3 bg-gradient-to-r from-[#F2B0A8] to-[#F9D6CE] dark:from-[#331D18] dark:to-[#2A1712] px-7 py-4 transition-colors duration-300">
-        <span className="flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-[#0F1E35] shadow-sm text-[#C43E2E] dark:text-[#F09384]">
+      <div className="relative flex items-center gap-3 bg-gradient-to-r from-[#F2B0A8] to-[#F9D6CE] dark:from-[#331D18] dark:to-[#2A1712] px-7 py-4 transition-colors duration-300 overflow-hidden">
+        <svg aria-hidden="true" viewBox="0 0 140 100" className="pointer-events-none absolute -top-4 -right-4 w-36 h-24 opacity-40 dark:opacity-20">
+          <path d="M10 70 Q40 20 90 30 Q130 38 130 10" fill="none" stroke="#C43E2E" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="1 9" />
+        </svg>
+        <span className="relative flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-[#0F1E35] shadow-sm text-[#C43E2E] dark:text-[#F09384]">
           <TrophyIcon className="w-5.5 h-5.5" />
         </span>
-        <div>
+        <div className="relative">
           <h2 className="m-0 text-[23px] font-black text-[#5A2015] dark:text-[#F5DCD6]" style={nunito}>
             Total Reviews
           </h2>

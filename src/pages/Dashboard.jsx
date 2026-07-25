@@ -181,37 +181,6 @@ export default function Dashboard() {
         <div className="relative min-h-screen overflow-hidden bg-[#FBFCF9] dark:bg-[#0A1424] transition-colors duration-300"
       style={{ fontFamily: "'Quicksand',sans-serif" }}>
 
-      {/* ── ambient background decoration ── */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="absolute top-36 inset-x-0 h-44 bg-[#8E9C94]/12 dark:bg-white/3" />
-        <div className="absolute top-64 left-0 h-52 w-40 rounded-r-[40px] bg-[#A9C68B]/25 dark:bg-[#7BC74D]/6" />
-        <div className="absolute top-24 right-0 h-40 w-28 rounded-l-[36px] bg-[#9BB4A6]/20 dark:bg-white/4" />
-        <div className="absolute bottom-10 right-24 w-56 h-56 rounded-full bg-[#7BC74D]/8 dark:bg-[#7BC74D]/5 blur-2xl" />
-        <div className="absolute top-4 left-1/3 w-72 h-72 rounded-full bg-[#5B9FD6]/6 dark:bg-[#5B9FD6]/5 blur-3xl" />
-        <div
-          className="absolute inset-0 opacity-[0.05] dark:opacity-[0.06]"
-          style={{ backgroundImage: "radial-gradient(currentColor 1px, transparent 1px)", backgroundSize: "24px 24px", color: "#3A4A30" }}
-        />
-
-        {/* floating sparkle dots */}
-        {[
-          { top: "8%",  left: "58%", size: 7, color: "#7BC74D", delay: "0s" },
-          { top: "14%", left: "74%", size: 5, color: "#5B9FD6", delay: "1.2s" },
-          { top: "40%", left: "4%",  size: 6, color: "#F5A353", delay: "0.6s" },
-          { top: "62%", left: "96%", size: 8, color: "#E07BA8", delay: "1.8s" },
-          { top: "88%", left: "40%", size: 5, color: "#7BC74D", delay: "0.9s" },
-        ].map((d, i) => (
-          <span
-            key={i}
-            className="absolute rounded-full opacity-40 dark:opacity-25"
-            style={{
-              top: d.top, left: d.left, width: d.size, height: d.size, background: d.color,
-              animation: "float-soft 4.5s ease-in-out infinite", animationDelay: d.delay,
-            }}
-          />
-        ))}
-      </div>
-
       <div className="relative z-10 mx-auto max-w-[1400px] px-6 lg:px-12 pt-8 pb-14">
         <DashboardNav />
 
