@@ -64,15 +64,22 @@ export default function RiverScene({ festival, theme }) {
       <rect width="1440" height="700" fill="url(#river-sky)"/>
       <rect width="1440" height="700" fill="url(#r-sky-glow)"/>
 
-      {/* Stars — dark mode only */}
+      {/* Stars — dark mode only. Stationary (no per-frame animation) to keep this
+          scene cheap to render; a couple of the brightest stars get a static soft
+          halo instead of an animated glow or blur filter. */}
       {dark && (
         <g opacity="0.9">
           {[[100,45],[240,28],[400,52],[560,20],[680,58],[820,32],[950,48],[1080,22],[1200,38],[1380,55],
-            [160,75],[340,65],[530,72],[760,40],[1000,68],[1140,30],[1320,62]].map(([sx,sy],i) => (
-            <circle key={i} cx={sx} cy={sy} r={i%3===0?1.8:1.2} fill="white"
-              opacity={0.45+i%3*0.2}
-              style={{ animation:`sparkle ${2.2+i*0.35}s ease-in-out infinite`, animationDelay:`${i*0.28}s` }}/>
-          ))}
+            [160,75],[340,65],[530,72],[760,40],[1000,68],[1140,30],[1320,62]].map(([sx,sy],i) => {
+            const big = i % 3 === 0;
+            const r = big ? 1.8 : 1.2;
+            return (
+              <g key={i}>
+                {big && <circle cx={sx} cy={sy} r={r * 2.5} fill="white" opacity="0.10"/>}
+                <circle cx={sx} cy={sy} r={r} fill="white" opacity={0.45 + (i % 3) * 0.2}/>
+              </g>
+            );
+          })}
         </g>
       )}
 
