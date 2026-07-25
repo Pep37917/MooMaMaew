@@ -1,5 +1,7 @@
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import MilestoneTile from "../components/dashboard/MilestoneTile.jsx";
+import { TIERS } from "../utils/masteryTier.js";
+import { SunsetIcon } from "./DictionaryPage.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -89,10 +91,14 @@ export default function MilestonesPage({ data, onBack }) {
           </div>
         )}
 
-        {/* ── completed ── */}
+        {/* ── completed — tinted with the sunset tier to flag "done" via color + icon, not color alone ── */}
         {completed.length > 0 && (
-          <div>
-            <h2 className="m-0 mb-4 text-[19px] font-black italic text-[#5A3E10] dark:text-[#F5E6C4]" style={nunito}>
+          <div
+            className="rounded-[28px] p-6 lg:p-7"
+            style={{ backgroundColor: `${TIERS.sunset.to}12`, border: `1px solid ${TIERS.sunset.to}33` }}
+          >
+            <h2 className="m-0 mb-4 flex items-center gap-2 text-[19px] font-black italic text-[#5A3E10] dark:text-[#F5E6C4]" style={nunito}>
+              <SunsetIcon className="w-5 h-4" />
               Completed
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
