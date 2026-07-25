@@ -327,13 +327,13 @@ export default function RiverScene({ festival, theme }) {
         </g>
       ))}
 
-      {/* Lotus flowers */}
+      {/* Lotus flowers — kept to the open water; the cliff-side clusters used to sit
+          right on top of the palm tree canopies drawn just above, so those were
+          dropped rather than just repositioned. */}
       {[
-        {x:105,y:652,s:1.0},{x:145,y:641,s:0.85},{x:182,y:630,s:0.9},
         {x:265,y:515,s:0.8},{x:318,y:505,s:0.9},{x:375,y:497,s:0.85},{x:432,y:492,s:0.8},
         {x:628,y:487,s:0.75},{x:738,y:483,s:0.8},
         {x:1005,y:490,s:0.8},{x:1115,y:486,s:0.85},{x:1195,y:492,s:0.8},
-        {x:1265,y:635,s:0.9},{x:1318,y:646,s:0.85},{x:1368,y:655,s:1.0},{x:1408,y:660,s:0.9},
       ].map((p,i) => (
         <g key={i} transform={`translate(${p.x},${p.y}) scale(${p.s})`}>
           <ellipse cx="0" cy="0" rx="14" ry="6" fill={dark ? "#0D2A14" : "#2D7A40"} opacity="0.8"/>
