@@ -171,6 +171,10 @@ export default function MountainScene({ festival, theme }) {
         <rect x="-72" y="-9" width="144" height="13" rx="3" fill="#CDA438"/>
         <rect x="-56" y="-22" width="112" height="15" rx="3" fill="#C8A040"/>
 
+        {/* Plinth — closes the gap between the terrace base (bottom at y=13) and the
+            entrance steps (top at y=22) so the foundation reads as one solid mass */}
+        <rect x="-86" y="13" width="172" height="9" rx="2" fill="#B8922E"/>
+
         {/* Terrace crenellations — sit just above terrace top (y=-22) */}
         {[-68,-52,-36,-20,-4,4,20,36,52,68].map((dx,i) => (
           <rect key={i} x={dx-4} y="-27" width="8" height="5" rx="2" fill="#E8C050" opacity="0.70"/>
