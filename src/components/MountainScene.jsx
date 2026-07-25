@@ -77,18 +77,25 @@ export default function MountainScene({ festival, theme }) {
       {/* Sky */}
       <rect width="1440" height="700" fill="url(#sky-g)"/>
 
-      {/* Stars — dark mode only */}
+      {/* Stars — dark mode only. Stationary (no per-frame animation) to keep this
+          scene cheap to render; size/opacity variety alone reads as a starfield,
+          and the brightest stars get a static soft halo instead of a blur filter
+          or animated glow, since both are far pricier than a plain low-opacity circle. */}
       {dark && [
         [145,58],[270,34],[395,76],[518,44],[672,23],[815,52],[944,28],[1098,68],[1225,38],[1375,62],
         [198,118],[345,92],[498,128],[718,98],[896,82],[1048,112],[1295,92],
         [102,156],[448,148],[648,168],[848,142],[1148,158],[1398,138],
         [320,182],[580,166],[780,178],[1010,155],[1200,175],
-      ].map(([sx,sy],i) => (
-        <circle key={i} cx={sx} cy={sy}
-          r={i%5===0 ? 2.2 : i%3===0 ? 1.6 : 1.0}
-          fill="white" opacity={0.3 + (i%4)*0.15}
-          style={{ animation:`sparkle ${5+i*0.55}s ease-in-out infinite`, animationDelay:`${(i*0.38)%4}s` }}/>
-      ))}
+      ].map(([sx,sy],i) => {
+        const big = i % 5 === 0;
+        const r = big ? 2.2 : i % 3 === 0 ? 1.6 : 1.0;
+        return (
+          <g key={i}>
+            {big && <circle cx={sx} cy={sy} r={r * 2.5} fill="white" opacity={0.12}/>}
+            <circle cx={sx} cy={sy} r={r} fill="white" opacity={0.3 + (i % 4) * 0.15}/>
+          </g>
+        );
+      })}
 
       {/* Sun (light) or Moon (dark) */}
       {dark ? (
