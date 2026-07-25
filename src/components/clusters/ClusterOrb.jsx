@@ -1,5 +1,3 @@
-import { tierForPct } from "../../utils/masteryTier.js";
-
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
@@ -18,10 +16,10 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
  */
 export default function ClusterOrb({
   cluster, pos, posLg, size: restSize, sizeLg: restSizeLg,
-  isSelected, isDimmed, selectedSize, selectedSizeLg, onSelect,
+  isSelected, selectedSize, selectedSizeLg, onSelect,
 }) {
-  const locked = tierForPct(cluster.pct) === "locked";
-  const complete = cluster.pct === 100; // same threshold as the "sunset" tier
+  const locked = cluster.pct === 0;
+  const complete = cluster.pct === 100;
   const top = isSelected ? "50%" : pos.top;
   const left = isSelected ? "50%" : pos.left;
   const topLg = isSelected ? "50%" : posLg.top;
@@ -47,7 +45,6 @@ export default function ClusterOrb({
         "--rt-lg": topLg, "--rl-lg": leftLg, "--sz-lg": `${sizeLg}%`,
         transform: "translate(-50%,-50%)",
         transitionTimingFunction: "cubic-bezier(.34,1.4,.64,1)",
-        opacity: isDimmed ? 0.38 : 1,
         background: locked
           ? "linear-gradient(160deg,#C3CBD6,#AAB4C0)"
           : `linear-gradient(160deg,${cluster.accent.from},${cluster.accent.to})`,

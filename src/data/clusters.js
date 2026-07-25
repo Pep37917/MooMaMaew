@@ -6,12 +6,11 @@
 // edges, so orbs aren't left bunched up in the middle of a wide screen. Size is always a
 // % of the field's *height* (with aspect-ratio locking width = height), so orbs stay
 // perfectly circular even though the field itself isn't square at `lg`.
-// `pct` (0–100), at both cluster level and per word in `words[]`, is the single source
-// of truth for mastery tier — see src/utils/masteryTier.js's tierForPct() for the
-// locked/novice/modest/refined/sunset bucketing (0%, then even 25% steps) shared by
-// the clusters overview (ClustersPage.jsx, ClusterOrb.jsx), the cluster-detail word
-// garden (ClusterWordsPage.jsx), and DictionaryPage's own per-word badge. A cluster's
-// pct of exactly 0 doubles as its "not yet unlocked" gate.
+// A cluster's own `pct` (0–100) is just its overall progress — 0 doubles as its "not
+// yet unlocked" gate, but clusters themselves don't carry a mastery tier. Each word's
+// `pct` in `words[]` does, though — see src/utils/masteryTier.js's tierForPct() for the
+// locked/novice/modest/refined/sunset bucketing (0%, then even 25% steps) used by the
+// cluster-detail word garden (ClusterWordsPage.jsx) and DictionaryPage's per-word badge.
 export const CLUSTERS = [
   { id: "work",    name: "Work",    icon: "💼", pct: 95,
     accent: { from: "#E8607E", to: "#C43E5E", shadow: "rgba(196,62,94,0.45)" },

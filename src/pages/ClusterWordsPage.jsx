@@ -17,7 +17,7 @@ function TierIcon({ tier, emojiSize, svgSize }) {
 
 // Clusters you can't open from the orb field (no unlock yet) are skipped when paging
 // with the arrows too — there's nothing meaningful to show for them.
-const openClusters = CLUSTERS.filter((c) => tierForPct(c.pct) !== "locked");
+const openClusters = CLUSTERS.filter((c) => c.pct > 0);
 
 export default function ClusterWordsPage({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
   const { clusterId: currentId } = useParams();

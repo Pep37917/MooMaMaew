@@ -2,7 +2,6 @@ import { useState } from "react";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import ClusterOrb from "../components/clusters/ClusterOrb.jsx";
 import { CLUSTERS } from "../data/clusters.js";
-import { TIERS, tierForPct } from "../utils/masteryTier.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -21,10 +20,8 @@ const STARTING_SLOTS = Object.fromEntries(CLUSTERS.map(c => [c.id, { pos: c.pos,
 export default function ClustersPage({ onBack, initialSelectedId = "work", onOpenCluster = (id) => console.log(`→ Open cluster: ${id}`) }) {
   const [selectedId, setSelectedId] = useState(initialSelectedId);
   const [slots, setSlots] = useState(STARTING_SLOTS);
-  const [filter, setFilter] = useState(null);
 
   const selected = CLUSTERS.find(c => c.id === selectedId);
-  const counts = CLUSTERS.reduce((acc, c) => ({ ...acc, [tierForPct(c.pct)]: (acc[tierForPct(c.pct)] || 0) + 1 }), {});
 
   const handleSelect = (id) => {
     if (id === selectedId) {
@@ -62,47 +59,14 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
           <span aria-hidden="true" className="text-[18px] leading-none">‹</span> Back
         </button>
 
-        {/* ── title + legend card ── */}
+        {/* ── title card ── */}
         <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-r from-[#EAF2E1] to-[#E4EEF2] dark:from-[#152218] dark:to-[#101E2A] px-7 py-4 mb-7 transition-colors duration-300">
           <h1 className="m-0 mb-1 text-[34px] font-black text-[#1F3315] dark:text-[#EFF7E8]" style={nunito}>
             Clusters
           </h1>
-          <p className="m-0 mb-3 text-[15px] text-[#4A6A38] dark:text-[#A8BCA0]" style={quicksand}>
+          <p className="m-0 text-[15px] text-[#4A6A38] dark:text-[#A8BCA0]" style={quicksand}>
             Tap an orb to bring it forward and see how you're doing.
           </p>
-
-          {/* ── legend / status filter, with counts ── */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            {Object.entries(TIERS).map(([key, meta]) => {
-              const active = filter === key;
-              return (
-                <button
-                  key={key}
-                  onClick={() => setFilter(f => (f === key ? null : key))}
-                  className={`
-                    flex items-center gap-2.5 rounded-full border-none cursor-pointer pl-2 pr-2.5 py-1.5
-                    transition-all duration-200
-                    ${active ? "bg-white dark:bg-[#0F1E35] shadow-[0_2px_10px_rgba(0,0,0,0.08)]" : "bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10"}
-                  `}
-                >
-                  <span
-                    className="w-6 h-6 rounded-full shrink-0"
-                    style={{ backgroundImage: `linear-gradient(160deg, ${meta.from}, ${meta.to})` }}
-                    aria-hidden="true"
-                  />
-                  <span className="text-[14px] font-bold text-[#243318] dark:text-[#E4F0D8]" style={quicksand}>
-                    {meta.label}
-                  </span>
-                  <span
-                    className="flex items-center justify-center min-w-5.5 h-5.5 rounded-full bg-[#1F3315]/8 dark:bg-white/10 px-1.5 text-[12px] font-black text-[#1F3315] dark:text-[#EFF7E8]"
-                    style={nunito}
-                  >
-                    {counts[key] || 0}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* ── field wrapper: on `lg`+ this grows to fill the leftover vertical space and
@@ -129,7 +93,6 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
                 size={cluster.size}
                 sizeLg={cluster.sizeLg}
                 isSelected={selectedId === cluster.id}
-                isDimmed={filter ? tierForPct(cluster.pct) !== filter && selectedId !== cluster.id : false}
                 selectedSize={SELECTED_SIZE}
                 selectedSizeLg={SELECTED_SIZE_LG}
                 onSelect={handleSelect}
@@ -161,7 +124,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
 
         {/* ── continue/review CTA for the selected, unlocked cluster ── */}
         <div className="flex justify-center mt-2 h-13">
-          {selected && tierForPct(selected.pct) !== "locked" && (
+          {selected && selected.pct > 0 && (
             <button
               onClick={() => onOpenCluster(selected.id)}
               className={`
