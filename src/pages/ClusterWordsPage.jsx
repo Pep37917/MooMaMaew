@@ -163,41 +163,55 @@ export default function ClusterWordsPage({ onBack, onOpenWord = (id) => console.
   );
 }
 
+// Every tier gets a plain neutral card — only "sunset" (fully mastered) earns a
+// tinted background, the same convention already used for completed achievements
+// on the Milestones page: color-coding every tier's card felt noisy at a glance
+// and won't stay legible once a cluster holds many more words; a color-coded
+// corner badge carries the tier signal instead, and the one truly special state
+// still gets to stand out.
 function WordBox({ word, onOpenWord }) {
-  const tier = TIERS[tierForPct(word.pct)];
+  const tierKey = tierForPct(word.pct);
+  const tier = TIERS[tierKey];
   const dictValid = !!DICTIONARY[word.id];
+  const special = tierKey === "sunset";
 
   return (
     <button
       onClick={() => dictValid && onOpenWord(word.id)}
       disabled={!dictValid}
       title={dictValid ? `Open “${word.thai}” in the dictionary — ${word.pct}%` : `No dictionary entry for “${word.thai}” yet — ${word.pct}%`}
-      className={`w-32 shrink-0 flex flex-col items-center gap-2.5 rounded-2xl border px-3 py-3.5 text-center transition-transform duration-200 ${dictValid ? "cursor-pointer hover:-translate-y-1" : "cursor-default"}`}
+      className={`
+        relative w-36 shrink-0 flex flex-col gap-3 rounded-[22px] px-4 py-4 text-left
+        shadow-[0_3px_14px_rgba(0,0,0,0.06)] transition-all duration-200
+        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BC74D] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0A1424]
+        ${dictValid ? "cursor-pointer hover:-translate-y-1 hover:shadow-[0_10px_26px_rgba(0,0,0,0.12)]" : "cursor-default opacity-55 grayscale-[0.4]"}
+        ${special ? "" : "bg-white dark:bg-[#0F1E35]"}
+      `}
       style={{
-        backgroundColor: `${tier.to}1A`,
-        borderColor: `${tier.to}44`,
+        ...(special ? { backgroundColor: `${tier.to}14`, border: `1px solid ${tier.to}33` } : {}),
         animation: "mmm-fade 0.3s ease both",
       }}
     >
-      <div className="flex items-center justify-between w-full">
-        <span
-          className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/70 dark:bg-white/10 text-[13px] font-black shrink-0"
-          style={{ ...nunito, color: tier.to }}
-          aria-hidden="true"
-        >
-          {word.thai[0]}
-        </span>
-        {tier.icon && (
-          <span
-            className="flex items-center justify-center w-7 h-7 rounded-full shrink-0"
-            style={{ backgroundImage: `linear-gradient(160deg, ${tier.from}, ${tier.to})` }}
-          >
-            <TierIcon tier={tier} emojiSize="text-[15px]" svgSize="w-4.5 h-3.5" />
-          </span>
-        )}
-      </div>
+      {/* first-letter chip — top-left, in normal flow */}
+      <span
+        className="inline-flex self-start items-center justify-center w-7 h-7 rounded-lg bg-[#F0F2F5] dark:bg-white/10 text-[13px] font-black shrink-0"
+        style={{ ...nunito, color: tier.to }}
+        aria-hidden="true"
+      >
+        {word.thai[0]}
+      </span>
 
-      <div className="flex flex-col items-center gap-0.5">
+      {/* tier badge — pinned to the top-right corner, popping slightly outside the card */}
+      {tier.icon && (
+        <span
+          className="absolute -top-2.5 -right-2.5 flex items-center justify-center w-9 h-9 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.18)] ring-2 ring-[#FBFCF9] dark:ring-[#0A1424]"
+          style={{ backgroundImage: `linear-gradient(160deg, ${tier.from}, ${tier.to})` }}
+        >
+          <TierIcon tier={tier} emojiSize="text-[17px]" svgSize="w-5 h-4" />
+        </span>
+      )}
+
+      <div className="flex flex-col gap-0.5">
         <span className="font-black leading-tight text-[17px]" style={{ ...nunito, color: tier.to }}>
           {word.thai}
         </span>
