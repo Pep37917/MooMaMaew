@@ -104,14 +104,14 @@ export default function TourOverlay() {
     const bottom = rect.top + rect.height + OUTSET;
     bands = (
       <>
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: Math.max(0, top), background: dim }} />
-        <div style={{ position: "fixed", top: bottom, left: 0, right: 0, bottom: 0, background: dim }} />
-        <div style={{ position: "fixed", top, left: 0, width: Math.max(0, left), height: bottom - top, background: dim }} />
-        <div style={{ position: "fixed", top, left: right, right: 0, height: bottom - top, background: dim }} />
+        <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: Math.max(0, top), background: dim, pointerEvents: "auto" }} />
+        <div style={{ position: "fixed", top: bottom, left: 0, right: 0, bottom: 0, background: dim, pointerEvents: "auto" }} />
+        <div style={{ position: "fixed", top, left: 0, width: Math.max(0, left), height: bottom - top, background: dim, pointerEvents: "auto" }} />
+        <div style={{ position: "fixed", top, left: right, right: 0, height: bottom - top, background: dim, pointerEvents: "auto" }} />
       </>
     );
   } else {
-    bands = <div style={{ position: "fixed", inset: 0, background: dim }} />;
+    bands = <div style={{ position: "fixed", inset: 0, background: dim, pointerEvents: "auto" }} />;
   }
 
   const ring = rect && (
@@ -149,7 +149,7 @@ export default function TourOverlay() {
   }
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1100, animation: "mmm-fade 0.2s ease" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 1100, animation: "mmm-fade 0.2s ease", pointerEvents: "none" }}>
       {bands}
       {ring}
       <div
@@ -160,6 +160,7 @@ export default function TourOverlay() {
           boxShadow: dark ? "0 24px 60px rgba(0,0,0,0.55)" : "0 24px 60px rgba(0,0,0,0.18)",
           animation: "mmm-slide-up 0.22s cubic-bezier(0.34,1.4,0.64,1)",
           fontFamily: "'Quicksand',sans-serif",
+          pointerEvents: "auto",
         }}
       >
         <div style={{ fontFamily: "'Nunito',sans-serif", fontWeight: 800, fontSize: 18, color: txt, marginBottom: 6 }}>
