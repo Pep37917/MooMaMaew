@@ -7,7 +7,7 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
  */
 export default function LoginStreakCard({ data }) {
   return (
-    <section className="relative flex-1 flex flex-col rounded-[20px] overflow-hidden">
+    <section data-tour="streak" className="relative flex-1 flex flex-col rounded-[20px] overflow-hidden">
 
       {/* ── header band ── */}
       <div className="relative flex items-center justify-between gap-4 flex-wrap bg-gradient-to-r from-[#CFE8A6] to-[#E1F1CB] dark:from-[#1E3323] dark:to-[#182A1D] px-7 py-4 transition-colors duration-300 overflow-hidden">

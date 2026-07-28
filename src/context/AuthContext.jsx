@@ -26,6 +26,7 @@ export function AuthProvider({ children }) {
     const u = { name, email };
     setUser(u);
     localStorage.setItem("mmm_user", JSON.stringify(u));
+    localStorage.setItem("mmm_tour_pending", "1");
   };
 
   const signOut = () => {

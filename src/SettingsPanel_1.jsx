@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTheme } from "./ThemeContext_1.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
+import { useTour } from "./context/TourContext.jsx";
 
 export default function SettingsPanel() {
   const [open, setOpen] = useState(false);
@@ -8,6 +10,8 @@ export default function SettingsPanel() {
   // Festival Mode is a marketing-page flourish — signed-in users are on the
   // Dashboard and its subpages, where the lantern/firefly theme doesn't belong.
   const { user } = useAuth();
+  const { startTour } = useTour();
+  const navigate = useNavigate();
 
   return (
     <>
@@ -15,6 +19,7 @@ export default function SettingsPanel() {
       <button
         onClick={() => setOpen(!open)}
         aria-label="Settings"
+        data-tour="settings-fab"
         style={{
           position: "fixed", bottom: 28, right: 28, zIndex: 200,
           width: 52, height: 52, borderRadius: "50%",
@@ -88,6 +93,23 @@ export default function SettingsPanel() {
             </button>
           </div>
         ))}
+
+        {/* Replay Tour — signed-in only; navigates home first since the tour's
+            spotlight targets (Lessons/Reviews/Streak) only exist on "/". */}
+        {user && (
+          <button
+            onClick={() => { setOpen(false); navigate("/"); startTour(); }}
+            style={{
+              width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
+              padding: "12px 0", border: "none", background: "none", cursor: "pointer", textAlign: "left",
+            }}
+          >
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 14, color: theme === "dark" ? "#f0f4f8" : "#2d3748" }}>🔁 Replay Tour</div>
+              <div style={{ fontSize: 12, color: theme === "dark" ? "#a0aec0" : "#718096" }}>Take the quick tour again</div>
+            </div>
+          </button>
+        )}
       </div>
     </>
   );

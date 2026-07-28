@@ -15,7 +15,7 @@ export default function ReviewPanel({ reviews, altReview, onContinueReview, onCo
     <div className="flex flex-col gap-5 flex-1">
 
       {/* ══ Card A — Reviews + Common Mistakes ═══════════════ */}
-      <section className="relative rounded-[20px] overflow-hidden">
+      <section data-tour="reviews" className="relative rounded-[20px] overflow-hidden">
 
           {/* header zone */}
           <div className="relative bg-[#D3F0F6] dark:bg-[#10222E] px-7 pt-6 pb-5 transition-colors duration-300 overflow-hidden">

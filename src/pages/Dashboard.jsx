@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Routes, Route, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useTour } from "../context/TourContext.jsx";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import LessonPanel from "../components/dashboard/LessonPanel.jsx";
 import ReviewPanel from "../components/dashboard/ReviewPanel.jsx";
@@ -26,6 +28,24 @@ import ProfilePage from "./ProfilePage.jsx";
 // them for free instead of needing a hand-rolled undo timeline here.
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { user, modal } = useAuth();
+  const { startTour } = useTour();
+
+  // Auto-plays the new-user tour exactly once, right after a fresh signup —
+  // gated on the auth modal being closed since its "You're in!" success screen
+  // (z-index 1000) sits on top of Dashboard for ~1.4s before closing, see
+  // AuthModal.jsx. `mmm_tour_pending` is set by AuthContext.signUp() and
+  // consumed here; `mmm_tour_seen_<email>` (written by TourContext on
+  // finish/skip) makes sure this never re-fires for an account that's seen it.
+  useEffect(() => {
+    if (modal.open) return;
+    const seenKey = `mmm_tour_seen_${user.email}`;
+    if (localStorage.getItem("mmm_tour_pending") && !localStorage.getItem(seenKey)) {
+      localStorage.removeItem("mmm_tour_pending");
+      startTour();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modal.open]);
 
   // ── User data (placeholder — replace with API fetch) ──────────────
   // e.g. useEffect(() => { fetch("/api/dashboard").then(r => r.json()).then(setData) }, [])

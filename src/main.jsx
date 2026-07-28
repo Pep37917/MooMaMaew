@@ -5,9 +5,11 @@ import './index.css'
 import { ThemeProvider } from './ThemeContext_1.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { UndoProvider } from './context/UndoContext.jsx'
+import { TourProvider } from './context/TourContext.jsx'
 import LandingPage1 from './LandingPage_1.jsx'
 import SettingsPanel1 from './SettingsPanel_1.jsx'
 import UndoToast from './components/UndoToast.jsx'
+import TourOverlay from './components/TourOverlay.jsx'
 
 // AuthProvider and UndoProvider both live here (not inside LandingPage1) so
 // SettingsPanel1 and UndoToast — siblings, not children, of the page content —
@@ -23,9 +25,12 @@ createRoot(document.getElementById('root')).render(
       <ThemeProvider>
         <AuthProvider>
           <UndoProvider>
-            <LandingPage1 />
-            <SettingsPanel1 />
-            <UndoToast />
+            <TourProvider>
+              <LandingPage1 />
+              <SettingsPanel1 />
+              <UndoToast />
+              <TourOverlay />
+            </TourProvider>
           </UndoProvider>
         </AuthProvider>
       </ThemeProvider>
