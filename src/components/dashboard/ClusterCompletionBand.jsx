@@ -7,7 +7,7 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
  */
 export default function ClusterCompletionBand({ data, onSeeAll, onOpenCluster }) {
   return (
-    <section className="relative rounded-[20px] overflow-hidden">
+    <section data-tour="clusters" className="relative rounded-[20px] overflow-hidden">
 
         {/* ── header band ── */}
         <div className="relative flex items-center justify-between gap-4 flex-wrap bg-gradient-to-r from-[#F2B2CE] to-[#F9D3E1] dark:from-[#331521] dark:to-[#2A1119] px-7 py-4 transition-colors duration-300 overflow-hidden">

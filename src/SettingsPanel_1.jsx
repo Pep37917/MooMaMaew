@@ -45,7 +45,7 @@ export default function SettingsPanel() {
       )}
 
       {/* Panel */}
-      <div style={{
+      <div data-tour="settings-panel" style={{
         position: "fixed", bottom: 90, right: 28, zIndex: 199,
         width: 300, background: theme === "dark" ? "#1e293b" : "#fff",
         borderRadius: 20, padding: "20px 24px",
@@ -64,7 +64,7 @@ export default function SettingsPanel() {
         </div>
 
         {[
-          { label: theme === "dark" ? "🌙 Dark Mode" : "☀️ Light Mode", desc: "Switch the vibe", on: theme === "dark", toggle: toggleTheme },
+          { label: theme === "dark" ? "🌙 Dark Mode" : "☀️ Light Mode", desc: "Switch the vibe", on: theme === "dark", toggle: toggleTheme, tourId: "theme-toggle" },
           ...(!user ? [{ label: "🏮 Festival Mode", desc: "Loy Krathong lanterns & fireflies", on: festivalMode, toggle: toggleFestival }] : []),
         ].map(row => (
           <div key={row.label} style={{
@@ -77,6 +77,7 @@ export default function SettingsPanel() {
             </div>
             <button
               onClick={row.toggle}
+              data-tour={row.tourId}
               style={{
                 width:48, height:26, borderRadius:13, border:"none", cursor:"pointer",
                 background: row.on ? "linear-gradient(135deg,#7BC74D,#A8E06C)" : "#cbd5e0",

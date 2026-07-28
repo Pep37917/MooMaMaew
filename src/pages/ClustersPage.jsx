@@ -77,7 +77,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
           {/* ── scatter field: a square below `lg` (compact hexagon, no overlap on narrow
                screens) that widens into a low band at `lg`+ so the same six orbs spread
                out toward its edges instead of staying bunched in the middle. ── */}
-          <div className="relative mx-auto aspect-square lg:aspect-[2.9/1] w-[min(100%,600px)] lg:w-[min(100%,820px)]">
+          <div data-tour="clusters-orbs" className="relative mx-auto aspect-square lg:aspect-[2.9/1] w-[min(100%,600px)] lg:w-[min(100%,820px)]">
             {/* faint dashed guide ring hinting at the centre "spotlight" spot */}
             <span
               aria-hidden="true"

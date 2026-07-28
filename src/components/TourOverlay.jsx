@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTour } from "../context/TourContext.jsx";
 import { useTheme } from "../ThemeContext_1.jsx";
 
@@ -18,6 +19,8 @@ export default function TourOverlay() {
   const dark = theme === "dark";
   const [rect, setRect] = useState(null);
   const step = steps[stepIndex];
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!active) return;
@@ -25,6 +28,14 @@ export default function TourOverlay() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active, skip]);
+
+  // "clusters-prompt" hides its own Next button on purpose — the user has to
+  // actually click "See All" into /clusters, which this watches for instead.
+  useEffect(() => {
+    if (!active || step.id !== "clusters-prompt") return;
+    if (location.pathname === "/clusters") next();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, stepIndex, location.pathname]);
 
   useEffect(() => {
     if (!active) return;
@@ -38,6 +49,21 @@ export default function TourOverlay() {
       setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
     };
 
+    // "theme" needs the Settings panel open to spotlight the toggle inside it.
+    // Opening it flips state in a sibling component (SettingsPanel_1.jsx), whose
+    // open/close transition (opacity + transform, 0.25s) settles well after this
+    // click returns — and, like requestAnimationFrame elsewhere in this file,
+    // transitionend isn't reliable in every environment. A fixed-delay re-measure
+    // is what actually lands the ring on the toggle's final position.
+    let openTimer;
+    if (step.id === "theme") {
+      const panel = document.querySelector('[data-tour="settings-panel"]');
+      if (panel && getComputedStyle(panel).opacity === "0") {
+        document.querySelector('[data-tour="settings-fab"]')?.click();
+        openTimer = setTimeout(measure, 320);
+      }
+    }
+
     // behavior:"instant" is required here, not just the default — GlobalStyles.jsx
     // sets `scroll-behavior: smooth` on html/body/#root, so an unspecified behavior
     // inherits that and animates, leaving measure() below reading a mid-scroll
@@ -49,11 +75,19 @@ export default function TourOverlay() {
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
+      clearTimeout(openTimer);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, stepIndex]);
+
+  const handleNext = () => {
+    // "clusters-page" only exists while on /clusters — its Next button doubles
+    // as "return to the Dashboard" so the rest of the tour has a route to run on.
+    if (step.id === "clusters-page") navigate("/");
+    next();
+  };
 
   if (!active) return null;
 
@@ -147,7 +181,7 @@ export default function TourOverlay() {
                 Skip tour
               </button>
             )}
-            {stepIndex > 0 && (
+            {stepIndex > 0 && !step.hideBack && (
               <button
                 onClick={back}
                 style={{
@@ -159,16 +193,18 @@ export default function TourOverlay() {
                 Back
               </button>
             )}
-            <button
-              onClick={next}
-              style={{
-                background: "linear-gradient(135deg,#7BC74D,#A8E06C)", border: "none", borderRadius: 10,
-                cursor: "pointer", color: "#fff", fontFamily: "'Nunito',sans-serif", fontWeight: 800, fontSize: 13,
-                padding: "9px 18px", boxShadow: "0 4px 14px rgba(123,199,77,0.4)",
-              }}
-            >
-              {stepIndex === steps.length - 1 ? "Got it" : "Next"}
-            </button>
+            {!step.forceInteraction && (
+              <button
+                onClick={handleNext}
+                style={{
+                  background: "linear-gradient(135deg,#7BC74D,#A8E06C)", border: "none", borderRadius: 10,
+                  cursor: "pointer", color: "#fff", fontFamily: "'Nunito',sans-serif", fontWeight: 800, fontSize: 13,
+                  padding: "9px 18px", boxShadow: "0 4px 14px rgba(123,199,77,0.4)",
+                }}
+              >
+                {step.nextLabel ?? (stepIndex === steps.length - 1 ? "Got it" : "Next")}
+              </button>
+            )}
           </div>
         </div>
       </div>

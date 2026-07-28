@@ -103,7 +103,7 @@ export default function ReviewPanel({ reviews, altReview, onContinueReview, onCo
       </section>
 
       {/* ══ Card B — Alternative Review ══════════════════════ */}
-      <section className="relative flex-1 flex flex-col rounded-[20px] overflow-hidden bg-[#C9ECF4] dark:bg-[#0E2430] px-7 pt-6 pb-5 transition-colors duration-300">
+      <section data-tour="alt-review" className="relative flex-1 flex flex-col rounded-[20px] overflow-hidden bg-[#C9ECF4] dark:bg-[#0E2430] px-7 pt-6 pb-5 transition-colors duration-300">
 
           {/* decorative dotted orbit, corner flourish */}
           <svg aria-hidden="true" viewBox="0 0 140 100" className="pointer-events-none absolute -bottom-8 -right-8 w-44 h-32 opacity-40 dark:opacity-20">
