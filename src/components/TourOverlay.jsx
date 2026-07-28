@@ -3,11 +3,11 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTour } from "../context/TourContext.jsx";
 import { useTheme } from "../ThemeContext_1.jsx";
 
-// Rectangular dim bands (not an SVG mask) around the target, plus a rounded
-// highlight ring drawn on top — cheap to compute from a single getBoundingClientRect,
-// good enough for a quick tour. The one visible tradeoff: very rounded targets (the
-// Settings FAB) show a sliver of dimming at the ring's corners since the bands
-// themselves are square.
+// A single SVG mask cuts a properly rounded (or circular, for radius:"50%") hole
+// in the dimming layer, so the cutout's corners always match the highlight ring's
+// exactly — no matter the target's shape, unlike the four-rectangular-band approach
+// this replaced, which left a sharp, mismatched notch of dimming at every rounded
+// corner (most visible on the circular Settings FAB).
 const OUTSET = 8;
 const GAP = 16;
 const TOOLTIP_WIDTH = 320;
@@ -44,8 +44,32 @@ export default function TourOverlay() {
     const el = document.querySelector(step.target);
     if (!el) { next(); return; }
 
+    // The cluster orbs are absolutely positioned near the edges of their own
+    // field container (e.g. one sits at left:4%, another at left:96% — see
+    // src/data/clusters.js), each centered on that point via translate(-50%,-50%),
+    // so their outer edges spill past the container's own layout box. Measuring
+    // just the container clipped those edge orbs out of the spotlight entirely;
+    // measuring the union of the orb buttons themselves fits all of them instead.
     const measure = () => {
-      const r = el.getBoundingClientRect();
+      let r;
+      if (step.id === "clusters-page") {
+        const orbs = el.querySelectorAll("button");
+        if (orbs.length) {
+          let minTop = Infinity, minLeft = Infinity, maxRight = -Infinity, maxBottom = -Infinity;
+          orbs.forEach((orb) => {
+            const b = orb.getBoundingClientRect();
+            minTop = Math.min(minTop, b.top);
+            minLeft = Math.min(minLeft, b.left);
+            maxRight = Math.max(maxRight, b.right);
+            maxBottom = Math.max(maxBottom, b.bottom);
+          });
+          r = { top: minTop, left: minLeft, width: maxRight - minLeft, height: maxBottom - minTop };
+        } else {
+          r = el.getBoundingClientRect();
+        }
+      } else {
+        r = el.getBoundingClientRect();
+      }
       setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
     };
 
@@ -94,37 +118,72 @@ export default function TourOverlay() {
   const card = dark ? "#0F1E35" : "#FFFFFF";
   const txt = dark ? "#E8F0F8" : "#1A202C";
   const muted = dark ? "#7A98B8" : "#718096";
-  const dim = "rgba(0,0,0,0.55)";
+  const isCircle = step.radius === "50%";
+  const holeX = rect ? rect.left - OUTSET : 0;
+  const holeY = rect ? rect.top - OUTSET : 0;
+  const holeW = rect ? rect.width + OUTSET * 2 : 0;
+  const holeH = rect ? rect.height + OUTSET * 2 : 0;
 
-  let bands;
-  if (rect) {
-    const top = rect.top - OUTSET;
-    const left = rect.left - OUTSET;
-    const right = rect.left + rect.width + OUTSET;
-    const bottom = rect.top + rect.height + OUTSET;
-    bands = (
-      <>
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: Math.max(0, top), background: dim, pointerEvents: "auto" }} />
-        <div style={{ position: "fixed", top: bottom, left: 0, right: 0, bottom: 0, background: dim, pointerEvents: "auto" }} />
-        <div style={{ position: "fixed", top, left: 0, width: Math.max(0, left), height: bottom - top, background: dim, pointerEvents: "auto" }} />
-        <div style={{ position: "fixed", top, left: right, right: 0, height: bottom - top, background: dim, pointerEvents: "auto" }} />
-      </>
-    );
-  } else {
-    bands = <div style={{ position: "fixed", inset: 0, background: dim, pointerEvents: "auto" }} />;
-  }
+  // Purely decorative (pointerEvents:none) — an SVG <mask> only affects rendering,
+  // not hit-testing, so the masked-out "hole" would otherwise still swallow clicks
+  // meant for the real page underneath. Real click-blocking is handled separately
+  // below by plain invisible rects sized to the same hole, which can be given an
+  // exact rectangular hit-test hole with no such caveat.
+  const dimmer = (
+    <svg
+      aria-hidden="true"
+      style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", pointerEvents: "none" }}
+    >
+      <defs>
+        <mask id="tour-hole-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+          <rect x="0" y="0" width="100%" height="100%" fill="white" />
+          {rect && (
+            isCircle ? (
+              <ellipse
+                cx={holeX + holeW / 2} cy={holeY + holeH / 2}
+                rx={holeW / 2} ry={holeH / 2}
+                fill="black"
+                style={{ transition: "cx 0.2s ease, cy 0.2s ease, rx 0.2s ease, ry 0.2s ease" }}
+              />
+            ) : (
+              <rect
+                x={holeX} y={holeY} width={holeW} height={holeH} rx={step.radius ?? 20}
+                fill="black"
+                style={{ transition: "x 0.2s ease, y 0.2s ease, width 0.2s ease, height 0.2s ease" }}
+              />
+            )
+          )}
+        </mask>
+      </defs>
+      <rect x="0" y="0" width="100%" height="100%" fill="rgba(20,24,20,0.55)" mask="url(#tour-hole-mask)" />
+    </svg>
+  );
+
+  // Real click-blocking — four plain, invisible rectangles framing the same hole
+  // (or one full-cover rect when there's no target). Separate from `dimmer` above
+  // since SVG masking doesn't affect hit-testing, only painting.
+  const blockers = rect ? (
+    <>
+      <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: Math.max(0, holeY), pointerEvents: "auto" }} />
+      <div style={{ position: "fixed", top: holeY + holeH, left: 0, right: 0, bottom: 0, pointerEvents: "auto" }} />
+      <div style={{ position: "fixed", top: holeY, left: 0, width: Math.max(0, holeX), height: holeH, pointerEvents: "auto" }} />
+      <div style={{ position: "fixed", top: holeY, left: holeX + holeW, right: 0, height: holeH, pointerEvents: "auto" }} />
+    </>
+  ) : (
+    <div style={{ position: "fixed", inset: 0, pointerEvents: "auto" }} />
+  );
 
   const ring = rect && (
     <div
       aria-hidden="true"
       style={{
         position: "fixed",
-        top: rect.top - OUTSET, left: rect.left - OUTSET,
-        width: rect.width + OUTSET * 2, height: rect.height + OUTSET * 2,
-        border: "3px solid #7BC74D", borderRadius: step.radius ?? 20,
-        boxShadow: "0 0 0 4px rgba(123,199,77,0.25), 0 0 24px rgba(123,199,77,0.5)",
+        top: holeY, left: holeX, width: holeW, height: holeH,
+        border: "2px solid rgba(168,224,108,0.85)",
+        borderRadius: step.radius ?? 20,
+        boxShadow: "0 0 0 5px rgba(123,199,77,0.16), 0 0 28px rgba(123,199,77,0.4)",
         pointerEvents: "none",
-        transition: "top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease",
+        transition: "top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease, border-radius 0.2s ease",
       }}
     />
   );
@@ -150,7 +209,8 @@ export default function TourOverlay() {
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 1100, animation: "mmm-fade 0.2s ease", pointerEvents: "none" }}>
-      {bands}
+      {dimmer}
+      {blockers}
       {ring}
       <div
         style={{
