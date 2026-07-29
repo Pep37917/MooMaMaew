@@ -176,15 +176,12 @@ function WordBox({ word, onOpenWord }) {
   const dictValid = !!DICTIONARY[word.id];
 
   return (
-    <button
-      onClick={() => dictValid && onOpenWord(word.id)}
-      disabled={!dictValid}
-      title={dictValid ? `Open “${word.thai}” in the dictionary — ${word.pct}%` : `No dictionary entry for “${word.thai}” yet — ${word.pct}%`}
+    <div
+      title={`${word.pct}%`}
       className={`
         relative w-fit min-w-32 max-w-56 shrink-0 flex flex-col gap-3 rounded-[22px] px-4 py-4 text-left
         shadow-[0_3px_14px_rgba(0,0,0,0.06)] transition-all duration-200
-        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BC74D] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0A1424]
-        ${dictValid ? "cursor-pointer hover:-translate-y-1 hover:shadow-[0_10px_26px_rgba(0,0,0,0.12)]" : "cursor-default opacity-55 grayscale-[0.4]"}
+        ${dictValid ? "" : "opacity-55 grayscale-[0.4]"}
       `}
       style={{
         backgroundImage: `linear-gradient(135deg, ${tier.from}30, ${tier.to}16)`,
@@ -210,7 +207,22 @@ function WordBox({ word, onOpenWord }) {
           {word.en}
         </span>
       </div>
-    </button>
+
+      {/* redirect button — opens this word's own page in the dictionary */}
+      <button
+        onClick={() => dictValid && onOpenWord(word.id)}
+        disabled={!dictValid}
+        title={dictValid ? `Open “${word.thai}” in the dictionary` : `No dictionary entry for “${word.thai}” yet`}
+        aria-label={`Open ${word.thai} in the dictionary`}
+        className={`self-end flex items-center justify-center w-8 h-8 rounded-full border-none shadow-sm transition-transform duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BC74D] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0A1424] ${
+          dictValid
+            ? "bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] cursor-pointer hover:translate-x-1"
+            : "bg-white/50 dark:bg-white/10 text-black/25 dark:text-white/30 cursor-not-allowed"
+        }`}
+      >
+        <ArrowIcon className="w-4 h-4" />
+      </button>
+    </div>
   );
 }
 
@@ -230,5 +242,15 @@ function ChevronButton({ direction, onPress, clusterName }) {
         )}
       </svg>
     </button>
+  );
+}
+
+// Same right-pointing-arrow-in-circle used for the dictionary-redirect button on
+// AlternativeReviewSession.jsx's word tracker — reused here for the same purpose.
+function ArrowIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
