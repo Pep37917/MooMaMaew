@@ -192,15 +192,6 @@ function WordBox({ word, onOpenWord }) {
         animation: "mmm-fade 0.3s ease both",
       }}
     >
-      {/* first-letter chip — top-left, in normal flow */}
-      <span
-        className="inline-flex self-start items-center justify-center w-7 h-7 rounded-lg bg-white/70 dark:bg-white/10 text-[13px] font-black shrink-0"
-        style={{ ...nunito, color: tier.to }}
-        aria-hidden="true"
-      >
-        {word.thai[0]}
-      </span>
-
       {/* tier badge — pinned to the top-right corner, popping slightly outside the card */}
       {tier.icon && (
         <span
