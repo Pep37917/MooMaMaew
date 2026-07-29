@@ -163,17 +163,17 @@ export default function ClusterWordsPage({ onBack, onOpenWord = (id) => console.
   );
 }
 
-// Every tier gets a plain neutral card — only "sunset" (fully mastered) earns a
-// tinted background, the same convention already used for completed achievements
-// on the Milestones page: color-coding every tier's card felt noisy at a glance
-// and won't stay legible once a cluster holds many more words; a color-coded
-// corner badge carries the tier signal instead, and the one truly special state
-// still gets to stand out.
+// Every tier gets its own soft diagonal gradient wash (using that tier's own
+// from/to colors, at low alpha so text stays legible) rather than a flat neutral
+// card — the corner badge already carried the tier signal on its own, but a
+// background tied to mastery reads at a glance across a whole cluster instead of
+// requiring a close look at each badge. Width is intrinsic (bounded, not fixed)
+// so a short word like "งาน" doesn't carry the same footprint as "colleague" —
+// text is never truncated, it just wraps if a word is long enough to hit the cap.
 function WordBox({ word, onOpenWord }) {
   const tierKey = tierForPct(word.pct);
   const tier = TIERS[tierKey];
   const dictValid = !!DICTIONARY[word.id];
-  const special = tierKey === "sunset";
 
   return (
     <button
@@ -181,20 +181,20 @@ function WordBox({ word, onOpenWord }) {
       disabled={!dictValid}
       title={dictValid ? `Open “${word.thai}” in the dictionary — ${word.pct}%` : `No dictionary entry for “${word.thai}” yet — ${word.pct}%`}
       className={`
-        relative w-36 shrink-0 flex flex-col gap-3 rounded-[22px] px-4 py-4 text-left
+        relative w-fit min-w-32 max-w-56 shrink-0 flex flex-col gap-3 rounded-[22px] px-4 py-4 text-left
         shadow-[0_3px_14px_rgba(0,0,0,0.06)] transition-all duration-200
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BC74D] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0A1424]
         ${dictValid ? "cursor-pointer hover:-translate-y-1 hover:shadow-[0_10px_26px_rgba(0,0,0,0.12)]" : "cursor-default opacity-55 grayscale-[0.4]"}
-        ${special ? "" : "bg-white dark:bg-[#0F1E35]"}
       `}
       style={{
-        ...(special ? { backgroundColor: `${tier.to}14`, border: `1px solid ${tier.to}33` } : {}),
+        backgroundImage: `linear-gradient(135deg, ${tier.from}30, ${tier.to}16)`,
+        border: `1px solid ${tier.to}38`,
         animation: "mmm-fade 0.3s ease both",
       }}
     >
       {/* first-letter chip — top-left, in normal flow */}
       <span
-        className="inline-flex self-start items-center justify-center w-7 h-7 rounded-lg bg-[#F0F2F5] dark:bg-white/10 text-[13px] font-black shrink-0"
+        className="inline-flex self-start items-center justify-center w-7 h-7 rounded-lg bg-white/70 dark:bg-white/10 text-[13px] font-black shrink-0"
         style={{ ...nunito, color: tier.to }}
         aria-hidden="true"
       >
@@ -215,7 +215,7 @@ function WordBox({ word, onOpenWord }) {
         <span className="font-black leading-tight text-[17px]" style={{ ...nunito, color: tier.to }}>
           {word.thai}
         </span>
-        <span className="text-[12.5px] font-bold text-[#5A6A70] dark:text-[#9FB6C0] truncate w-full" style={quicksand}>
+        <span className="text-[12.5px] font-bold text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
           {word.en}
         </span>
       </div>
