@@ -3,8 +3,6 @@ import ContinueButton from "./ContinueButton.jsx";
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
-const reviewsLeft = (n) => `${n} review${n === 1 ? "" : "s"} left`;
-
 /**
  * Right panel — Reviews + Alternative Review.
  * reviews:   { remaining, streakDays, commonMistakes: [{id, thai, en, accuracy}] }
@@ -38,11 +36,8 @@ export default function ReviewPanel({ reviews, altReview, onContinueReview, onCo
               <TitleWithCount title="Reviews" count={reviews.remaining} countLabel="Reviews remaining" />
               <StreakPill days={reviews.streakDays} />
             </div>
-            <p className="relative mt-2.5 mb-1 text-[15px] leading-relaxed text-[#3E5A64] dark:text-[#A9C4CE]" style={quicksand}>
+            <p className="relative mt-2.5 mb-4 text-[15px] leading-relaxed text-[#3E5A64] dark:text-[#A9C4CE]" style={quicksand}>
               You still havent revised these concepts.
-            </p>
-            <p className="relative mt-0 mb-4 text-[13px] font-bold text-[#2F9BBB] dark:text-[#7BD0E8]" style={quicksand}>
-              {reviewsLeft(reviews.remaining)}
             </p>
             <ContinueButton onClick={onContinueReview} />
           </div>
@@ -123,9 +118,6 @@ export default function ReviewPanel({ reviews, altReview, onContinueReview, onCo
             </div>
             <p className="mt-2.5 mb-1 text-[15px] leading-relaxed text-[#3E5A64] dark:text-[#A9C4CE]" style={quicksand}>
               Time to put your skills to the test!
-            </p>
-            <p className="mt-0 text-[13px] font-bold text-[#2F9BBB] dark:text-[#7BD0E8]" style={quicksand}>
-              {reviewsLeft(altReview.remaining)}
             </p>
           </div>
 

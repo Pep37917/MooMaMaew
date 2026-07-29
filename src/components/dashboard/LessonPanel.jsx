@@ -197,14 +197,6 @@ export default function LessonPanel({ data, onContinue, onSeeAllClusters, onOpen
                     animationDelay: `${0.1 + i * 0.09}s`,
                   }}
                 >
-                  {i === 0 && (
-                    <span
-                      className="text-[10px] font-black uppercase tracking-wide text-[#5BA332] dark:text-[#8FD666]"
-                      style={nunito}
-                    >
-                      Next
-                    </span>
-                  )}
                   <span className="flex items-center gap-2.5 min-w-0">
                     <span className="rounded-full bg-[#EDEFF2] dark:bg-white/10 px-4 py-1.5 text-[16px] font-bold text-[#2D3748] dark:text-[#E8F0F8] truncate min-w-0" style={quicksand}>
                       {w.thai}
