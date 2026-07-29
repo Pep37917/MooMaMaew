@@ -1,13 +1,18 @@
+import { useState } from "react";
+
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
 /**
- * Notice Board — shows just the latest release note plus a link to the full blog.
- * notices: [{ id, version, date, items: string[] }] — only notices[0] (the newest) is shown.
+ * Notice Board — shows a release note, with a version-pill row (reusing the same
+ * active/inactive pill treatment as ReviewsAccuracyCard's range selector) letting
+ * the user browse any past entry in `notices`, not just the newest.
+ * notices: [{ id, version, date, items: string[] }] — ordered newest-first.
  * onVisitBlog — placeholder handler, wire to the real /blog route later.
  */
 export default function NoticeBoardCard({ notices, onVisitBlog }) {
-  const latest = notices[0];
+  const [selectedId, setSelectedId] = useState(notices[0]?.id);
+  const selected = notices.find((n) => n.id === selectedId) ?? notices[0];
 
   return (
     <section className="relative flex flex-col rounded-[20px] overflow-hidden">
@@ -35,21 +40,34 @@ export default function NoticeBoardCard({ notices, onVisitBlog }) {
           <svg aria-hidden="true" viewBox="0 0 80 80" className="pointer-events-none absolute -bottom-6 -right-6 w-24 h-24 opacity-30 dark:opacity-15">
             <circle cx="40" cy="40" r="38" fill="none" stroke="#3388AA" strokeWidth="2" strokeDasharray="3 7" />
           </svg>
-          {latest && (
-            <div className="relative">
-              <div className="flex items-center gap-2 flex-wrap mb-2">
-                <span
-                  className="inline-flex items-center rounded-full px-3 py-1 text-[13px] font-black bg-linear-to-r from-[#3388AA] to-[#5FAEC9] text-white"
-                  style={nunito}
+          {/* version pill row — pick any past release to browse its notes */}
+          {notices.length > 1 && (
+            <div className="relative flex flex-wrap gap-2 mb-3">
+              {notices.map((n) => (
+                <button
+                  key={n.id}
+                  onClick={() => setSelectedId(n.id)}
+                  className={`
+                    rounded-full px-3 py-1 text-[12.5px] font-bold cursor-pointer transition-colors duration-200 border-none
+                    ${selected?.id === n.id
+                      ? "bg-white dark:bg-[#0F1E35] text-[#12384A] dark:text-[#DFF0F6] shadow-sm"
+                      : "bg-transparent text-[#5A7A88] dark:text-[#8AAAB8] hover:text-[#12384A] dark:hover:text-[#DFF0F6]"}
+                  `}
+                  style={quicksand}
                 >
-                  v{latest.version}
-                </span>
-                <span className="text-[12px] font-semibold text-[#5A7A88] dark:text-[#8AAAB8]" style={quicksand}>
-                  {latest.date}
-                </span>
-              </div>
+                  v{n.version}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {selected && (
+            <div key={selected.id} className="relative" style={{ animation: "mmm-fade 0.2s ease both" }}>
+              <span className="block mb-2 text-[12px] font-semibold text-[#5A7A88] dark:text-[#8AAAB8]" style={quicksand}>
+                {selected.date}
+              </span>
               <ul className="m-0 pl-0 list-none flex flex-col gap-1.5">
-                {latest.items.map((item, j) => (
+                {selected.items.map((item, j) => (
                   <li key={j} className="flex items-start gap-2 text-[14px] text-[#1E3540] dark:text-[#C9DEE6]" style={quicksand}>
                     <span className="mt-[7px] w-1.5 h-1.5 rounded-full bg-linear-to-r from-[#3388AA] to-[#5FAEC9] shrink-0" aria-hidden="true" />
                     {item}
