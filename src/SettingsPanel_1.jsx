@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "./ThemeContext_1.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
-import { useTour } from "./context/TourContext.jsx";
+import { useTourActions } from "./context/TourContext.jsx";
 
 export default function SettingsPanel() {
   const [open, setOpen] = useState(false);
@@ -10,7 +10,7 @@ export default function SettingsPanel() {
   // Festival Mode is a marketing-page flourish — signed-in users are on the
   // Dashboard and its subpages, where the lantern/firefly theme doesn't belong.
   const { user } = useAuth();
-  const { startTour } = useTour();
+  const { startTour } = useTourActions();
   const navigate = useNavigate();
 
   return (

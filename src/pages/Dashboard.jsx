@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { Routes, Route, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import { useTour } from "../context/TourContext.jsx";
+import { useTourActions } from "../context/TourContext.jsx";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import LessonPanel from "../components/dashboard/LessonPanel.jsx";
 import ReviewPanel from "../components/dashboard/ReviewPanel.jsx";
@@ -14,13 +14,18 @@ import Footer from "../components/Footer.jsx";
 import ProgressStatsBand from "../components/dashboard/ProgressStatsBand.jsx";
 import MilestonesCard from "../components/dashboard/MilestonesCard.jsx";
 import ReviewsTotalCard from "../components/dashboard/ReviewsTotalCard.jsx";
-import ClustersPage from "./ClustersPage.jsx";
-import ClusterWordsPage from "./ClusterWordsPage.jsx";
-import ReviewSession from "./ReviewSession.jsx";
-import VocabularyReadingSession from "./VocabularyReadingSession.jsx";
-import AlternativeReviewSession from "./AlternativeReviewSession.jsx";
-import MilestonesPage from "./MilestonesPage.jsx";
-import ProfilePage from "./ProfilePage.jsx";
+// Sub-pages are lazy — each becomes its own JS chunk the browser only downloads
+// when the user actually navigates there. Without this, landing on the dashboard
+// home also downloaded every session flow (AlternativeReviewSession alone is
+// ~900 lines with a full on-screen Thai keyboard) plus the dictionary, profile
+// and milestones pages, none of which most visits ever open.
+const ClustersPage = lazy(() => import("./ClustersPage.jsx"));
+const ClusterWordsPage = lazy(() => import("./ClusterWordsPage.jsx"));
+const ReviewSession = lazy(() => import("./ReviewSession.jsx"));
+const VocabularyReadingSession = lazy(() => import("./VocabularyReadingSession.jsx"));
+const AlternativeReviewSession = lazy(() => import("./AlternativeReviewSession.jsx"));
+const MilestonesPage = lazy(() => import("./MilestonesPage.jsx"));
+const ProfilePage = lazy(() => import("./ProfilePage.jsx"));
 
 // Each sub-view is now a real route (see the <Routes> below) rather than local
 // state, so the browser's own back/forward buttons — and Cmd+Z, once it falls
@@ -29,7 +34,7 @@ import ProfilePage from "./ProfilePage.jsx";
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user, modal } = useAuth();
-  const { startTour } = useTour();
+  const { startTour } = useTourActions();
 
   // Auto-plays the new-user tour exactly once, right after a fresh signup —
   // gated on the auth modal being closed since its "You're in!" success screen
@@ -180,6 +185,7 @@ export default function Dashboard() {
   const finishOneAltReview = () => setAltReview((a) => ({ ...a, remaining: Math.max(0, a.remaining - 1) }));
 
   return (
+    <Suspense fallback={<RouteFallback />}>
     <Routes>
       <Route path="/clusters" element={<ClustersRoute onBack={() => navigate("/")} onOpenCluster={startClusterWords} />} />
       <Route path="/clusters/:clusterId" element={<ClusterWordsPage onBack={() => navigate("/clusters")} />} />
@@ -274,7 +280,15 @@ export default function Dashboard() {
     </div>
       } />
     </Routes>
+    </Suspense>
   );
+}
+
+// Shown only for the brief moment a lazily-loaded sub-page's chunk is in flight.
+// Deliberately minimal — a spinner that flashes for 100ms reads as jank, so this
+// just holds the viewport height and matches the app background.
+function RouteFallback() {
+  return <div className="min-h-screen bg-[#FBFCF9] dark:bg-[#0A1424]" aria-busy="true" />;
 }
 
 // initialSelectedId comes from a `?open=` search param (set by the home page's

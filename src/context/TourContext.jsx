@@ -1,7 +1,14 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "./AuthContext.jsx";
 
-const TourContext = createContext(null);
+// Split into two contexts on purpose. The *actions* value is referentially stable
+// for the life of the provider, so components that only ever start/advance the
+// tour (SettingsPanel_1's "Replay Tour", Dashboard's auto-start effect) never
+// re-render when the step changes — they'd otherwise re-render on every single
+// step, since both are mounted for the whole session. Only TourOverlay, which
+// actually draws the current step, subscribes to the *state* context.
+const TourActionsContext = createContext(null);
+const TourStateContext = createContext(null);
 
 // Fixed Dashboard-and-back tour. Step 1 has no target (a centered welcome
 // card) — besides being a friendly opener, this buys a beat for React to finish
@@ -94,32 +101,64 @@ export function TourProvider({ children }) {
   const [active, setActive] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
 
-  const finish = () => {
-    setActive(false);
-    if (user) localStorage.setItem(`mmm_tour_seen_${user.email}`, "1");
-  };
+  // next() needs to know whether it's on the last step, but reading `stepIndex`
+  // directly would make it a new function every step and defeat the whole split
+  // above. Mirroring it into a ref (synced after commit, long before any click
+  // can fire) keeps the action callbacks dependency-free and stable.
+  const stepIndexRef = useRef(0);
+  useEffect(() => { stepIndexRef.current = stepIndex; }, [stepIndex]);
 
-  const startTour = () => {
+  const userRef = useRef(user);
+  useEffect(() => { userRef.current = user; }, [user]);
+
+  const finish = useCallback(() => {
+    setActive(false);
+    const u = userRef.current;
+    if (u) localStorage.setItem(`mmm_tour_seen_${u.email}`, "1");
+  }, []);
+
+  const startTour = useCallback(() => {
     setStepIndex(0);
     setActive(true);
-  };
+  }, []);
 
-  const next = () => {
-    if (stepIndex >= STEPS.length - 1) finish();
+  const next = useCallback(() => {
+    if (stepIndexRef.current >= STEPS.length - 1) finish();
     else setStepIndex((i) => i + 1);
-  };
+  }, [finish]);
 
-  const back = () => setStepIndex((i) => Math.max(0, i - 1));
+  const back = useCallback(() => setStepIndex((i) => Math.max(0, i - 1)), []);
+
+  const actions = useMemo(
+    () => ({ startTour, next, back, skip: finish }),
+    [startTour, next, back, finish],
+  );
+  const state = useMemo(
+    () => ({ active, stepIndex, steps: STEPS }),
+    [active, stepIndex],
+  );
 
   return (
-    <TourContext.Provider value={{ active, stepIndex, steps: STEPS, startTour, next, back, skip: finish }}>
-      {children}
-    </TourContext.Provider>
+    <TourActionsContext.Provider value={actions}>
+      <TourStateContext.Provider value={state}>
+        {children}
+      </TourStateContext.Provider>
+    </TourActionsContext.Provider>
   );
 }
 
-export function useTour() {
-  const ctx = useContext(TourContext);
-  if (!ctx) throw new Error("useTour must be inside TourProvider");
+// For components that only trigger the tour (never render it) — subscribing to
+// this alone means no re-render when the step changes.
+export function useTourActions() {
+  const ctx = useContext(TourActionsContext);
+  if (!ctx) throw new Error("useTourActions must be inside TourProvider");
   return ctx;
+}
+
+// Full state + actions, for the overlay that actually draws the current step.
+export function useTour() {
+  const state = useContext(TourStateContext);
+  const actions = useContext(TourActionsContext);
+  if (!state || !actions) throw new Error("useTour must be inside TourProvider");
+  return { ...state, ...actions };
 }
