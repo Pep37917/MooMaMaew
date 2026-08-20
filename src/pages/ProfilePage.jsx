@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import MilestoneTile from "../components/dashboard/MilestoneTile.jsx";
@@ -33,13 +33,26 @@ export default function ProfilePage({ onBack, loginStreak, reviewsTotal, reviews
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(bio);
 
-  const allWords = CLUSTERS.flatMap((c) => c.words);
-  const wordsMastered = allWords.filter((w) => tierForPct(w.pct) === "sunset").length;
-  const clustersMastered = CLUSTERS.filter((c) => tierForPct(c.pct) === "sunset").length;
-  const avgClusterPct = Math.round(CLUSTERS.reduce((sum, c) => sum + c.pct, 0) / CLUSTERS.length);
-  const level = levelForPct(avgClusterPct);
+  // Derived from CLUSTERS, which never changes at runtime — but this component
+  // re-renders on every keystroke while editing the bio, and without useMemo
+  // each of those keystrokes re-flattened and re-scanned every word in every
+  // cluster. Cheap against today's placeholder data; the memo is what stops it
+  // growing into per-keystroke lag once real vocabulary data lands.
+  const { wordsMastered, clustersMastered, level, avgClusterPct } = useMemo(() => {
+    const allWords = CLUSTERS.flatMap((c) => c.words);
+    const avg = Math.round(CLUSTERS.reduce((sum, c) => sum + c.pct, 0) / CLUSTERS.length);
+    return {
+      wordsMastered: allWords.filter((w) => tierForPct(w.pct) === "sunset").length,
+      clustersMastered: CLUSTERS.filter((c) => tierForPct(c.pct) === "sunset").length,
+      level: levelForPct(avg),
+      avgClusterPct: avg,
+    };
+  }, []);
 
-  const earnedAchievements = milestones.items.filter((m) => m.current >= m.target);
+  const earnedAchievements = useMemo(
+    () => milestones.items.filter((m) => m.current >= m.target),
+    [milestones.items],
+  );
 
   const startEdit = () => { setDraft(bio); setEditing(true); };
   const saveEdit = () => { setBio(draft.trim()); setEditing(false); };

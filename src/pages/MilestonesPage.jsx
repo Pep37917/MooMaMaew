@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import MilestoneTile from "../components/dashboard/MilestoneTile.jsx";
 import { TIERS } from "../utils/masteryTier.js";
@@ -14,10 +15,15 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
  * once the backend can list every achievement, not just a handful.
  */
 export default function MilestonesPage({ data, onBack }) {
-  const completed = data.items.filter((m) => m.current >= m.target);
-  const inProgress = [...data.items]
-    .filter((m) => m.current < m.target)
-    .sort((a, b) => b.current / b.target - a.current / a.target);
+  // Memoized against the eventual real list — the docstring above notes `items`
+  // is meant to become a paginated fetch of the account's full achievement set,
+  // at which point re-filtering and re-sorting it on every render would matter.
+  const [completed, inProgress] = useMemo(() => [
+    data.items.filter((m) => m.current >= m.target),
+    [...data.items]
+      .filter((m) => m.current < m.target)
+      .sort((a, b) => b.current / b.target - a.current / a.target),
+  ], [data.items]);
   const overallPct = Math.min(100, Math.round((data.completedCount / data.totalCount) * 100));
 
   return (

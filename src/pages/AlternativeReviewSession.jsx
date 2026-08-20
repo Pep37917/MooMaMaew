@@ -125,6 +125,10 @@ function useThaiKeyboard({ value, onChange, inputRef, onEnter }) {
     flashTimer.current = setTimeout(() => setLitKey(null), 350);
   };
 
+  // Without this, navigating away mid-flash leaves a timer that fires setLitKey
+  // on an unmounted component.
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
+
   // Insert at the caret (not append) so on-screen taps and physical keystrokes mix
   // cleanly even when the user moves the cursor mid-word. The caret position is
   // restored in an effect — setting it inline races React's re-render, which resets

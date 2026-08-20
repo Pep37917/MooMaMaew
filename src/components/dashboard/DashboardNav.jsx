@@ -10,13 +10,17 @@ export default function DashboardNav() {
   const [menuOpen, setMenuOpen] = useState(false);
   const ref = useRef(null);
 
+  // Only listen while the dropdown is actually open — this used to stay
+  // subscribed for the component's whole life, running a hit-test on every
+  // mousedown anywhere on the page even with nothing open.
   useEffect(() => {
+    if (!open) return;
     const onClickOutside = (e) => {
       if (ref.current && !ref.current.contains(e.target)) setOpen(false);
     };
     document.addEventListener("mousedown", onClickOutside);
     return () => document.removeEventListener("mousedown", onClickOutside);
-  }, []);
+  }, [open]);
 
   return (
     <nav className="mb-[clamp(32px,6vh,52px)]">
