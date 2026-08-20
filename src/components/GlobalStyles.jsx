@@ -34,6 +34,13 @@ export default function GlobalStyles() {
       @keyframes ring-draw { from { stroke-dashoffset: var(--ring-len); } to { stroke-dashoffset: var(--ring-off); } }
       @keyframes glow-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.85; } }
 
+      /* Freezes every looping animation inside a scene that's scrolled out of
+         view. animation-play-state isn't inherited, hence the descendant
+         selector — one class toggle stops all of a scene's clouds/boats/
+         elephants at once instead of the browser compositing frames nobody
+         is looking at. */
+      .mmm-scene-idle, .mmm-scene-idle * { animation-play-state: paused !important; }
+
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
       }

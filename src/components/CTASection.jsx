@@ -1,5 +1,6 @@
 import { useTheme } from "../ThemeContext_1.jsx";
 import { useInView } from "../hooks/useInView.js";
+import { useSceneVisibility } from "../hooks/useSceneVisibility.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import RiverScene from "./RiverScene.jsx";
 
@@ -7,6 +8,10 @@ export default function CTASection() {
   const { festivalMode, theme } = useTheme();
   const { openModal } = useAuth();
   const [ref, visible] = useInView();
+  // This section sits below the fold, so its scene (several hundred SVG nodes
+  // plus ~7 looping animations) shouldn't be built at page load at all — it
+  // mounts just before scrolling into view, and pauses again once past.
+  const [sceneRef, sceneMounted, sceneVisible] = useSceneVisibility();
   const dark = theme === "dark";
 
   // River scene's light-mode sky is very pale, so white text (which reads fine
@@ -25,7 +30,15 @@ export default function CTASection() {
 
   return (
     <section id="start" style={{ position:"relative", width:"100%", height:"100vh", minHeight:600, overflow:"hidden", fontFamily:"'Quicksand',sans-serif" }}>
-      <RiverScene festival={festivalMode} theme={theme}/>
+      {/* background matches RiverScene's own top-of-sky color, so the section
+          never flashes blank in the moment before the scene mounts */}
+      <div
+        ref={sceneRef}
+        className={sceneVisible ? undefined : "mmm-scene-idle"}
+        style={{ position:"absolute", inset:0, background: dark ? "#040C18" : "#C8E8F8" }}
+      >
+        {sceneMounted && <RiverScene festival={festivalMode} theme={theme}/>}
+      </div>
       <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", paddingTop:"clamp(60px,10vh,120px)", zIndex:10 }}>
         <div ref={ref} style={{ textAlign:"center", transition:"opacity 0.8s ease,transform 0.8s ease", opacity:visible?1:0, transform:visible?"translateY(0)":"translateY(24px)" }}>
           <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:14, fontWeight:700, color:"#FF8F00", letterSpacing:"0.2em", marginBottom:8, textShadow:"0 1px 6px rgba(255,255,255,0.6)" }}>พร้อมเริ่มต้นหรือยัง?</div>

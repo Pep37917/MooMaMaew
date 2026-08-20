@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTheme } from "../ThemeContext_1.jsx";
 import { useInView } from "../hooks/useInView.js";
+import { useSceneVisibility } from "../hooks/useSceneVisibility.js";
 import MountainScene from "./MountainScene.jsx";
 
 const STATS = [
@@ -13,10 +14,16 @@ export default function HeroSection() {
   const { festivalMode, theme } = useTheme();
   const [ref, visible] = useInView();
   const [stats] = useState(STATS);
+  // Hero is above the fold so the scene always mounts; `sceneVisible` only
+  // matters once the user scrolls past it, at which point its ~7 looping
+  // animations stop costing frames. See useSceneVisibility.js.
+  const [sceneRef, , sceneVisible] = useSceneVisibility();
 
   return (
     <section style={{ position:"relative", width:"100%", height:"100vh", minHeight:600, overflow:"hidden", fontFamily:"'Quicksand',sans-serif" }}>
-      <MountainScene festival={festivalMode} theme={theme}/>
+      <div ref={sceneRef} className={sceneVisible ? undefined : "mmm-scene-idle"} style={{ position:"absolute", inset:0 }}>
+        <MountainScene festival={festivalMode} theme={theme}/>
+      </div>
       <div style={{ position:"absolute", inset:0, background:"linear-gradient(to bottom,rgba(0,0,0,0.08),rgba(0,0,0,0.18))", pointerEvents:"none" }}/>
 
       <div ref={ref} style={{
