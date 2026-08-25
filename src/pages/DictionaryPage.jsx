@@ -226,7 +226,10 @@ export default function DictionaryPage({ entryId, onBack, onBackToDashboard, onO
             </button>
           )}
         </div>
-        <h1 className="m-0 text-[19px] text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>
+        {/* hidden below sm — with two buttons on the left (Back + Dashboard), there's
+            not enough room for this to sit on one line without wrapping into the
+            button row */}
+        <h1 className="hidden sm:block m-0 text-[19px] text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>
           Vocabulary <span className="font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>Dictionary</span>
         </h1>
         <div className="w-11 h-11 rounded-full overflow-hidden border-2 border-[#E2E8F0] dark:border-[#243A56] bg-linear-to-br from-[#7BC74D] to-[#A8E06C] flex items-center justify-center text-white text-[17px] font-black shrink-0" style={nunito}>
