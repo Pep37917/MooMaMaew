@@ -46,41 +46,62 @@ function meaningMatches(word, typed) {
 export default function BatchReview({ words, onDone, onBack }) {
   const { user } = useAuth();
   const [subPhase, setSubPhase] = useState("intro"); // "intro" | "quiz" | "summary"
-  const [idx, setIdx] = useState(0);
+  // A word leaves the queue only once it's answered fully correctly — get either part
+  // wrong and it goes to the *back* instead, so it comes around again rather than being
+  // marked done. `words` (the batch prop) stays the fixed reference list for rendering
+  // progress/summary; `queue` is the actual work-remaining order and can outlive a
+  // single pass through `words`.
+  const [queue, setQueue] = useState(words);
   const [meaning, setMeaning] = useState("");
   const [tone, setTone] = useState(null);
   const [checked, setChecked] = useState(false);
-  const [results, setResults] = useState([]);
+  // wordId -> { toneOk, meaningOk } captured on that word's FIRST attempt only — this is
+  // what the summary grades on, since by definition every word is eventually correct.
+  const [results, setResults] = useState({});
+  // wordId -> attempt count, purely for the "took N tries" flavor text below.
+  const [attempts, setAttempts] = useState({});
 
-  const word = words[idx];
-  const isLast = idx === words.length - 1;
-  // Three tone choices per word: the correct tone plus two distractors, shuffled once
-  // per word (keyed on the word object) so the buttons stay put across re-renders.
+  const word = queue[0];
+  const attemptNumber = word ? (attempts[word.id] ?? 0) + 1 : 1;
+  // Reshuffle on every ATTEMPT, not just every distinct word — otherwise a requeued
+  // word keeps the same button order, letting the user memorize "option 2" instead of
+  // actually learning the tone.
   const options = useMemo(() => {
+    if (!word) return [];
     const distractors = shuffle(TONES.filter((t) => t.id !== word.tone)).slice(0, 2);
     return shuffle([TONE_BY_ID[word.tone], ...distractors]);
-  }, [word]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [word, attemptNumber]);
   const canCheck = meaning.trim().length > 0 && tone != null;
+  const toneOkNow = word ? tone === word.tone : false;
+  const meaningOkNow = word ? meaningMatches(word, meaning) : false;
+  const fullyCorrectNow = toneOkNow && meaningOkNow;
+  // Cheap enough to precompute so the button can say "See results" a beat early,
+  // rather than always reading "Next" right up until the queue actually empties.
+  const willFinishQueue = checked && queue.length === 1 && fullyCorrectNow;
 
   // placeholder — plays that tone's pronunciation once the backend serves audio
   const playTone = () => {};
 
   const check = useCallback(() => { if (canCheck) setChecked(true); }, [canCheck]);
   const next = useCallback(() => {
-    setResults((r) => [
-      ...r,
-      {
-        id: word.id, thai: word.thai, en: word.en, tone: word.tone,
-        toneOk: tone === word.tone,
-        meaningOk: meaningMatches(word, meaning),
-      },
-    ]);
-    if (isLast) { setSubPhase("summary"); return; }
-    setIdx((i) => i + 1);
+    setResults((r) => (word.id in r ? r : { ...r, [word.id]: { toneOk: toneOkNow, meaningOk: meaningOkNow } }));
+    setAttempts((a) => ({ ...a, [word.id]: (a[word.id] ?? 0) + 1 }));
+    setQueue((q) => {
+      const rest = q.slice(1);
+      return fullyCorrectNow ? rest : [...rest, word];
+    });
     setMeaning("");
     setTone(null);
     setChecked(false);
-  }, [word, tone, meaning, isLast]);
+  }, [word, toneOkNow, meaningOkNow, fullyCorrectNow]);
+
+  // Queue empties asynchronously (via the setQueue above), so this is what actually
+  // hands off to the summary — not `next()` itself, which can't yet know the queue's
+  // new length at the point it fires.
+  useEffect(() => {
+    if (subPhase === "quiz" && queue.length === 0) setSubPhase("summary");
+  }, [subPhase, queue]);
 
   // Keyboard-only path: digits 1–3 pick a tone option (matching the numbers shown on
   // each box) and Enter checks the answer, then advances — works regardless of what's
@@ -127,6 +148,7 @@ export default function BatchReview({ words, onDone, onBack }) {
             </h2>
             <p className="m-0 mt-3 text-[16px] leading-relaxed text-[#5A6A78] dark:text-[#9FB6C0]" style={quicksand}>
               You just read <b>{words.length} new words</b>. Let&rsquo;s lock them in — pick each tone and type its meaning.
+              Miss one and it&rsquo;ll come right back around, so nothing slips through.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               {words.map((w) => (
@@ -154,7 +176,10 @@ export default function BatchReview({ words, onDone, onBack }) {
 
   /* ─────────────────────────── summary ─────────────────────────── */
   if (subPhase === "summary") {
-    const fullCorrect = results.filter((r) => r.toneOk && r.meaningOk).length;
+    // Every word is eventually correct by construction (that's the only way out of the
+    // queue) — the meaningful number now is how many needed zero retries, i.e. were
+    // right the very first time they were asked.
+    const fullCorrect = words.filter((w) => results[w.id]?.toneOk && results[w.id]?.meaningOk).length;
     const verdict =
       fullCorrect === words.length ? { icon: "🏆", title: "Perfect batch!" }
       : fullCorrect >= words.length / 2 ? { icon: "🎉", title: "Nicely done!" }
@@ -178,26 +203,35 @@ export default function BatchReview({ words, onDone, onBack }) {
                 {verdict.title}
               </h2>
               <p className="m-0 mt-1 text-[15px] text-[#4A5A64] dark:text-[#A9C4CE]" style={quicksand}>
-                You nailed <b>{fullCorrect}</b> of {words.length} words — tone and meaning both.
+                You nailed <b>{fullCorrect}</b> of {words.length} words on the first try — tone and meaning both.
               </p>
             </div>
           </div>
 
           <div className="mt-7 flex flex-col gap-3">
-            {results.map((r, i) => (
-              <div
-                key={r.id}
-                className="flex items-center gap-3 rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-3.5"
-                style={{ animation: `mmm-rise 0.4s ${i * 0.06}s ease both` }}
-              >
-                <span className="text-[24px] font-black text-[#1B2A3A] dark:text-[#EAF2FC] shrink-0" style={nunito}>{r.thai}</span>
-                <span className="text-[15px] text-[#5A6A70] dark:text-[#9FB6C0] truncate" style={quicksand}>{r.en}</span>
-                <div className="ml-auto flex items-center gap-2 shrink-0">
-                  <Mark ok={r.toneOk} label="Tone" />
-                  <Mark ok={r.meaningOk} label="Meaning" />
+            {words.map((w, i) => {
+              const r = results[w.id] ?? { toneOk: false, meaningOk: false };
+              const tries = attempts[w.id] ?? 1;
+              return (
+                <div
+                  key={w.id}
+                  className="flex items-center gap-3 rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border border-[#E2E8F0] dark:border-[#243A56] px-5 py-3.5"
+                  style={{ animation: `mmm-rise 0.4s ${i * 0.06}s ease both` }}
+                >
+                  <span className="text-[24px] font-black text-[#1B2A3A] dark:text-[#EAF2FC] shrink-0" style={nunito}>{w.thai}</span>
+                  <span className="text-[15px] text-[#5A6A70] dark:text-[#9FB6C0] truncate" style={quicksand}>{w.en}</span>
+                  {tries > 1 && (
+                    <span className="shrink-0 text-[12px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                      took {tries} tries
+                    </span>
+                  )}
+                  <div className="ml-auto flex items-center gap-2 shrink-0">
+                    <Mark ok={r.toneOk} label="Tone" />
+                    <Mark ok={r.meaningOk} label="Meaning" />
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="mt-9 flex justify-center">
@@ -215,29 +249,44 @@ export default function BatchReview({ words, onDone, onBack }) {
   }
 
   /* ─────────────────────────── quiz ─────────────────────────── */
-  const toneOk = tone === word.tone;
+  // Transient — the one render between the queue emptying and the effect above
+  // flipping subPhase to "summary".
+  if (!word) return null;
+
   return (
     <Shell onBack={onBack} user={user}>
-      {/* progress */}
+      {/* progress — a chip per word rather than a linear dot trail, since a word can
+          step backward (requeued) instead of only ever advancing */}
       <div className="flex flex-col items-center gap-2.5 pb-4">
         <span className="text-[12px] font-black uppercase tracking-[0.14em] text-[#8A94A0] dark:text-[#7A8CA0]" style={nunito}>
-          Review · word {idx + 1} of {words.length}
+          {words.length - queue.length} of {words.length} words locked in
         </span>
-        <div className="flex items-center gap-2">
-          {words.map((_, i) => (
-            <span
-              key={i}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                i === idx ? "w-6 bg-[#4E9A46] dark:bg-[#7BC74D]"
-                : i < idx ? "w-1.5 bg-[#7BC74D]/60"
-                : "w-1.5 bg-[#E2E8ED] dark:bg-white/10"
-              }`}
-            />
-          ))}
+        <div className="flex flex-wrap items-center justify-center gap-2 max-w-[560px]">
+          {words.map((w) => {
+            const isMastered = !queue.some((q) => q.id === w.id);
+            const isCurrent = w.id === word.id;
+            const wasRequeued = !isMastered && (attempts[w.id] ?? 0) > 0;
+            let cls;
+            if (isMastered) cls = "bg-[#EAF6E1] dark:bg-[#16260E] border-[#7BC74D] text-[#3E7A2E] dark:text-[#A8E06C]";
+            else if (isCurrent) cls = "bg-[#1A202C] dark:bg-white border-[#1A202C] dark:border-white text-white dark:text-[#1A202C]";
+            else if (wasRequeued) cls = "bg-[#FFF6E8] dark:bg-[#2A1E0C] border-[#F0C27A] dark:border-[#4A3618] text-[#8A6A2E] dark:text-[#E0B878]";
+            else cls = "bg-white dark:bg-[#0F1E35] border-[#E2E8F0] dark:border-[#243A56] text-[#5A6A70] dark:text-[#9FB6C0]";
+            return (
+              <span
+                key={w.id}
+                className={`rounded-full border px-3.5 py-1 text-[14px] font-bold transition-colors duration-300 ${cls}`}
+                style={quicksand}
+                title={isMastered ? "Locked in" : wasRequeued ? "Coming back around" : undefined}
+              >
+                {isMastered && <span aria-hidden="true">✓ </span>}
+                {w.thai}
+              </span>
+            );
+          })}
         </div>
       </div>
 
-      <div key={idx} className="mx-auto w-full max-w-[640px] px-5 pb-16" style={{ animation: "mmm-rise 0.4s ease both" }}>
+      <div key={`${word.id}-${attemptNumber}`} className="mx-auto w-full max-w-[640px] px-5 pb-16" style={{ animation: "mmm-rise 0.4s ease both" }}>
         {/* word */}
         <div className="flex flex-col items-center justify-center rounded-[28px] bg-[#F1F8E2] dark:bg-[#12240C] border border-[#DCEFC4] dark:border-[#24401A] px-6 py-12">
           <span className="text-[clamp(48px,9vw,68px)] font-black leading-none text-[#1B2A3A] dark:text-[#EAF2FC]" style={nunito}>
@@ -285,7 +334,7 @@ export default function BatchReview({ words, onDone, onBack }) {
             );
           })}
         </div>
-        {checked && !toneOk && (
+        {checked && !toneOkNow && (
           <p className="mt-2.5 text-[13px] font-bold text-[#C23B3B] dark:text-[#F0A0A0]" style={quicksand}>
             Correct tone: {TONE_BY_ID[word.tone].label} ({TONE_BY_ID[word.tone].thai})
           </p>
@@ -303,7 +352,7 @@ export default function BatchReview({ words, onDone, onBack }) {
           placeholder="Type the meaning in English…"
           className={`w-full rounded-2xl border-2 bg-[#F7F9FA] dark:bg-[#0F1E35] outline-none transition-colors px-5 py-3.5 text-[17px] text-[#2D3748] dark:text-[#E8F0F8] placeholder:text-[#A5B0BC] dark:placeholder:text-[#5E7290] ${
             !checked ? "border-[#E2E8F0] dark:border-[#243A56] focus:border-[#7BC74D]"
-            : meaningMatches(word, meaning) ? "border-[#7BC74D]"
+            : meaningOkNow ? "border-[#7BC74D]"
             : "border-[#F06A6A]"
           }`}
           style={quicksand}
@@ -314,7 +363,7 @@ export default function BatchReview({ words, onDone, onBack }) {
           </p>
         ) : (
           <>
-            {meaningMatches(word, meaning) ? (
+            {meaningOkNow ? (
               <p className="mt-2.5 text-[13px] font-bold text-[#3E7A2E] dark:text-[#A8E06C]" style={quicksand}>
                 Nice — that&rsquo;s “{word.en}”.
               </p>
@@ -323,9 +372,15 @@ export default function BatchReview({ words, onDone, onBack }) {
                 Accepted answers: {word.accept.join(", ")}
               </p>
             )}
-            <p className="mt-1 text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-              Press Enter for the next word.
-            </p>
+            {fullyCorrectNow ? (
+              <p className="mt-1 text-[13px] text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                Word locked in! Press Enter for the next one.
+              </p>
+            ) : (
+              <p className="mt-1 text-[13px] font-bold text-[#B8791E] dark:text-[#F0C36B]" style={quicksand}>
+                We&rsquo;ll bring this one back around so you can nail it — press Enter to continue.
+              </p>
+            )}
           </>
         )}
 
@@ -346,7 +401,7 @@ export default function BatchReview({ words, onDone, onBack }) {
               className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
               style={nunito}
             >
-              {isLast ? "See results" : "Next"} <span aria-hidden="true">→</span>
+              {willFinishQueue ? "See results" : "Next"} <span aria-hidden="true">→</span>
             </button>
           )}
         </div>
