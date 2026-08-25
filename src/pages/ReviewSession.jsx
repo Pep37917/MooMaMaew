@@ -59,7 +59,7 @@ const WORDS = [
 
 const normalize = (s) => s.trim().toLowerCase().replace(/[.!?]+$/, "");
 
-export default function ReviewSession({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`), onReviewedOne = () => {}, remaining }) {
+export default function ReviewSession({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`), onReviewedOne = () => {} }) {
   const { user } = useAuth();
   const [dictId, setDictId] = useState(null);
 
@@ -118,19 +118,6 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
         </div>
       </header>
 
-      {/* live counter — ticks down as onReviewedOne fires, so progress is visible
-          without leaving the session; same count Dashboard's Reviews card shows */}
-      {remaining != null && word && (
-        <div className="relative z-10 flex justify-center pb-5">
-          <span
-            className="inline-flex items-center rounded-full bg-[#F1F8E2] dark:bg-[#16260E] px-4 py-1.5 text-[13px] font-bold text-[#3E7A2E] dark:text-[#A8E06C]"
-            style={quicksand}
-          >
-            {remaining} review{remaining === 1 ? "" : "s"} left
-          </span>
-        </div>
-      )}
-
       {/* Per-word mastery chips. A word's queue position is no longer monotonic, so
           this shows state-per-word rather than "how far along" — green = answered
           correctly and gone, amber = missed and waiting to come back around. */}
@@ -180,7 +167,7 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
       )}
     </div>
 
-    {dictId && <DictionaryPage entryId={dictId} onBack={() => setDictId(null)} />}
+    {dictId && <DictionaryPage entryId={dictId} onBack={() => setDictId(null)} onBackToDashboard={onBack} />}
     </>
   );
 }

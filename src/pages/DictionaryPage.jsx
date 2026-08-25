@@ -159,7 +159,7 @@ export const DICTIONARY = {
   },
 };
 
-export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => console.log(`→ dictionary: ${t}`) }) {
+export default function DictionaryPage({ entryId, onBack, onBackToDashboard, onOpenWord = (t) => console.log(`→ dictionary: ${t}`) }) {
   const { user } = useAuth();
   const { pushUndo } = useUndo();
   // Internal navigation stack — clicking a word-composition tile pushes the current
@@ -207,13 +207,25 @@ export default function DictionaryPage({ entryId, onBack, onOpenWord = (t) => co
     <div className="relative min-h-screen overflow-hidden bg-white dark:bg-[#0A1424] transition-colors duration-300" style={quicksand}>
       {/* ── top bar ── */}
       <header className="relative z-10 flex items-center justify-between px-6 lg:px-10 py-4">
-        <button
-          onClick={goBack}
-          className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer text-[15px] font-extrabold text-[#2D3748] dark:text-[#E8F0F8] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
-          style={nunito}
-        >
-          <span aria-hidden="true" className="text-[20px] leading-none">‹</span> Back
-        </button>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={goBack}
+            className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer text-[15px] font-extrabold text-[#2D3748] dark:text-[#E8F0F8] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
+            style={nunito}
+          >
+            <span aria-hidden="true" className="text-[20px] leading-none">‹</span> Back
+          </button>
+          {onBackToDashboard && (
+            <button
+              onClick={onBackToDashboard}
+              className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer text-[14px] font-bold text-[#7A8696] dark:text-[#8AA6C4] hover:text-[#3E7A2E] dark:hover:text-[#A8E06C] transition-colors"
+              style={quicksand}
+            >
+              <HomeIcon className="w-4 h-4" />
+              Dashboard
+            </button>
+          )}
+        </div>
         <h1 className="m-0 text-[19px] text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>
           Vocabulary <span className="font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>Dictionary</span>
         </h1>
@@ -600,6 +612,16 @@ function MasteryBadge({ pct }) {
 }
 
 /* ─────────────────────────── icons ─────────────────────────── */
+function HomeIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none">
+      <path d="M4 11.5 12 4l8 7.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6 10v9h12v-9" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M10 19v-5h4v5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function SpeakerIcon({ className }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none">
