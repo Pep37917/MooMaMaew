@@ -225,12 +225,20 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnsw
   };
 
   // 1–3 picks a tone option (only while the meaning input isn't focused, so digits
-  // meant for the answer still type normally); Enter checks once both are picked.
+  // meant for the answer still type normally). Enter checks the answer, then advances
+  // to the next word — handled here explicitly rather than relying on the form's
+  // native submit-on-Enter, which doesn't fire consistently once focus can land
+  // somewhere other than the input (or in some embedded/automated environments at
+  // all); submit() itself no-ops once checked, so this can't double-fire.
   useEffect(() => {
-    if (checked) return;
     const onKeyDown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (document.activeElement?.tagName === "INPUT") return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        checked ? onNext(correct) : submit(e);
+        return;
+      }
+      if (checked || document.activeElement?.tagName === "INPUT") return;
       if (/^[1-9]$/.test(e.key)) {
         const n = Number(e.key);
         if (n >= 1 && n <= options.length) {
@@ -241,7 +249,7 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnsw
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [checked, options]);
+  }, [checked, options, correct, onNext, submit]);
 
   return (
     <>
