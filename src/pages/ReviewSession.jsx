@@ -58,10 +58,30 @@ const normalize = (s) => s.trim().toLowerCase().replace(/[.!?]+$/, "");
 
 export default function ReviewSession({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`), onReviewedOne = () => {}, remaining }) {
   const { user } = useAuth();
-  const [index, setIndex] = useState(0);
   const [dictId, setDictId] = useState(null);
-  const word = WORDS[index];
-  const isLast = index === WORDS.length - 1;
+
+  // Queue, not an index: a word the user misses goes to the *back* instead of being
+  // dropped, so the session only ends once every word has been answered correctly.
+  const [queue, setQueue] = useState(WORDS);
+  const [results, setResults] = useState({});  // id → first-attempt correctness (scoring)
+  const [attempts, setAttempts] = useState({}); // id → how many times it's been asked
+  const word = queue[0];
+  const attemptNumber = word ? (attempts[word.id] ?? 0) + 1 : 1;
+
+  // Only the *first* answer for a word counts — toward the score, and toward the
+  // dashboard's remaining-reviews tally (a requeued word isn't a new review).
+  const recordAnswer = (isCorrect) => {
+    setResults((r) => (word.id in r ? r : { ...r, [word.id]: isCorrect }));
+    if (!(word.id in results)) onReviewedOne();
+  };
+
+  // Undoing a submission un-records it too, so the resubmitted answer is the one scored.
+  const forgetAnswer = () => setResults(({ [word.id]: _dropped, ...rest }) => rest);
+
+  const advance = (wasCorrect) => {
+    setAttempts((a) => ({ ...a, [word.id]: (a[word.id] ?? 0) + 1 }));
+    setQueue((q) => (wasCorrect ? q.slice(1) : [...q.slice(1), word]));
+  };
 
   // Clicking a valid word-composition tile opens its dictionary subpage. The review is
   // hidden (not unmounted) while it's open so the answered/revealed state is preserved
@@ -97,7 +117,7 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
 
       {/* live counter — ticks down as onReviewedOne fires, so progress is visible
           without leaving the session; same count Dashboard's Reviews card shows */}
-      {remaining != null && (
+      {remaining != null && word && (
         <div className="relative z-10 flex justify-center pb-5">
           <span
             className="inline-flex items-center rounded-full bg-[#F1F8E2] dark:bg-[#16260E] px-4 py-1.5 text-[13px] font-bold text-[#3E7A2E] dark:text-[#A8E06C]"
@@ -108,8 +128,53 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
         </div>
       )}
 
-      {/* key on word id → all answer/reveal/customization state resets on Next */}
-      <ReviewCard key={word.id} word={word} onOpenWord={onOpenWord} onOpenComposition={setDictId} isLast={isLast} onReviewedOne={onReviewedOne} onNext={() => setIndex((i) => (i + 1) % WORDS.length)} />
+      {/* Per-word mastery chips. A word's queue position is no longer monotonic, so
+          this shows state-per-word rather than "how far along" — green = answered
+          correctly and gone, amber = missed and waiting to come back around. */}
+      {word && (
+        <div className="relative z-10 flex flex-wrap items-center justify-center gap-2 px-6 pb-6">
+          {WORDS.map((w) => {
+            const isMastered = !queue.some((q) => q.id === w.id);
+            const isCurrent = w.id === word.id;
+            const wasRequeued = !isMastered && (attempts[w.id] ?? 0) > 0;
+            const cls = isMastered
+              ? "bg-[#EBF7DC] dark:bg-[#16260E] border-[#8FD46A] dark:border-[#3A6A2A] text-[#2E6A22] dark:text-[#A8E06C]"
+              : isCurrent
+              ? "bg-[#1A202C] dark:bg-white border-[#1A202C] dark:border-white text-white dark:text-[#1A202C]"
+              : wasRequeued
+              ? "bg-[#FCECEA] dark:bg-[#2A1512] border-[#F0A79F] dark:border-[#6A2A28] text-[#A33530] dark:text-[#F0A79F]"
+              : "bg-white dark:bg-[#0F1E35] border-[#E2E8F0] dark:border-[#243A56] text-[#7A8696] dark:text-[#8AA6C4]";
+            return (
+              <span
+                key={w.id}
+                title={isMastered ? "Answered correctly" : isCurrent ? "Up now" : wasRequeued ? "Coming back around" : undefined}
+                className={`rounded-full border px-3.5 py-1 text-[14px] font-bold transition-colors duration-300 ${cls}`}
+                style={quicksand}
+              >
+                {isMastered && <span aria-hidden="true">✓ </span>}
+                {w.thai}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      {word ? (
+        /* key on word id + attempt → answer/reveal/customization state resets on Next,
+           and a requeued word comes back as a clean slate rather than pre-answered */
+        <ReviewCard
+          key={`${word.id}-${attemptNumber}`}
+          word={word}
+          onOpenWord={onOpenWord}
+          onOpenComposition={setDictId}
+          isLastInQueue={queue.length === 1}
+          onAnswered={recordAnswer}
+          onUndoAnswer={forgetAnswer}
+          onNext={advance}
+        />
+      ) : (
+        <SessionSummary words={WORDS} results={results} attempts={attempts} onBack={onBack} />
+      )}
     </div>
 
     {dictId && <DictionaryPage entryId={dictId} onBack={() => setDictId(null)} />}
@@ -117,7 +182,7 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
   );
 }
 
-function ReviewCard({ word, onOpenWord, onOpenComposition, isLast, onReviewedOne, onNext }) {
+function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnswered, onUndoAnswer, onNext }) {
   const [value, setValue] = useState("");
   const [answered, setAnswered] = useState(false);
   const [correct, setCorrect] = useState(false);
@@ -136,11 +201,14 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLast, onReviewedOne
     if (!value.trim() || answered) return;
     pendingUndoId.current = pushUndo({
       label: "Answer submission",
-      undo: () => { setAnswered(false); setCorrect(false); }, // value stays — still there to edit/resubmit
+      // value stays — still there to edit/resubmit; onUndoAnswer drops the recorded
+      // result so the resubmission is the one that counts toward first-try accuracy
+      undo: () => { setAnswered(false); setCorrect(false); onUndoAnswer(); },
     });
-    setCorrect(accepted.includes(normalize(value)));
+    const isCorrect = accepted.includes(normalize(value));
+    setCorrect(isCorrect);
     setAnswered(true);
-    onReviewedOne();
+    onAnswered(isCorrect);
   };
 
   return (
@@ -212,9 +280,14 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLast, onReviewedOne
                 </span>
               </p>
               {!correct && (
-                <p className="m-0 text-[14px] text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
-                  The answer is <span className="font-bold text-[#2D3748] dark:text-[#E8F0F8]">{word.definition}</span>.
-                </p>
+                <>
+                  <p className="m-0 text-[14px] text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
+                    The answer is <span className="font-bold text-[#2D3748] dark:text-[#E8F0F8]">{word.definition}</span>.
+                  </p>
+                  <p className="m-0 mt-1 text-[14px] font-bold text-[#A33530] dark:text-[#F0A79F]" style={quicksand}>
+                    We&rsquo;ll bring this one back around so you can nail it.
+                  </p>
+                </>
               )}
             </div>
           </div>
@@ -232,16 +305,77 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLast, onReviewedOne
         {answered && (
           <div className="flex justify-center mt-12" style={{ animation: "mmm-rise 0.5s 0.25s ease both" }}>
             <button
-              onClick={onNext}
+              onClick={() => onNext(correct)}
               className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
               style={nunito}
             >
-              {isLast ? "Back to start" : "Next word"} <span aria-hidden="true">→</span>
+              {isLastInQueue && correct ? "See results" : "Next word"} <span aria-hidden="true">→</span>
             </button>
           </div>
         )}
       </div>
     </>
+  );
+}
+
+/* ─────────────────────────── session summary ─────────────────────────── */
+// Reached once the queue drains — by construction every word is correct by then, so
+// the score that means anything is how many landed on the *first* try.
+function SessionSummary({ words, results, attempts, onBack }) {
+  const firstTry = words.filter((w) => results[w.id]).length;
+  const verdict =
+    firstTry === words.length ? { emoji: "🏆", title: "Flawless run!" }
+    : firstTry >= words.length / 2 ? { emoji: "🎉", title: "Nicely done!" }
+    : { emoji: "🌱", title: "Good grind — that's how it sticks." };
+
+  return (
+    <div className="relative z-10 mx-auto max-w-[620px] px-6 pt-4 pb-16 text-center" style={{ animation: "mmm-rise 0.45s ease both" }}>
+      <div className="text-[54px] leading-none" aria-hidden="true">{verdict.emoji}</div>
+      <h2 className="mt-3 mb-2 text-[28px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+        {verdict.title}
+      </h2>
+      <p className="m-0 mb-7 text-[16px] text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
+        You nailed <span className="font-bold text-[#2D3748] dark:text-[#E8F0F8]">{firstTry}</span> of {words.length} words on the first try.
+      </p>
+
+      <div className="flex flex-col gap-2.5 text-left">
+        {words.map((w) => {
+          const ok = !!results[w.id];
+          const tries = attempts[w.id] ?? 1;
+          return (
+            <div
+              key={w.id}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-[#E2E8F0] dark:border-[#243A56] bg-[#F8FAFC] dark:bg-[#0F1E35] px-4 py-3"
+            >
+              <span className="text-[19px] font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>{w.thai}</span>
+              <span className="text-[15px] text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>{w.definition}</span>
+              {tries > 1 && (
+                <span className="text-[13px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                  took {tries} tries
+                </span>
+              )}
+              <span
+                className={`ml-auto flex items-center gap-1.5 text-[13px] font-extrabold ${ok ? "text-[#2E6A22] dark:text-[#A8E06C]" : "text-[#A33530] dark:text-[#F0A79F]"}`}
+                style={quicksand}
+              >
+                <span className={`flex items-center justify-center w-5 h-5 rounded-full text-white shrink-0 ${ok ? "bg-[#4E9A46]" : "bg-[#D9534F]"}`}>
+                  {ok ? <CheckIcon className="w-3.5 h-3.5" /> : <CrossIcon className="w-3 h-3" />}
+                </span>
+                {ok ? "First try" : "Relearned"}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      <button
+        onClick={onBack}
+        className="mt-9 inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
+        style={nunito}
+      >
+        Done <span aria-hidden="true">→</span>
+      </button>
+    </div>
   );
 }
 

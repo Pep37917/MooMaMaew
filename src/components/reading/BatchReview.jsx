@@ -276,7 +276,7 @@ export default function BatchReview({ words, onDone, onBack }) {
                 key={w.id}
                 className={`rounded-full border px-3.5 py-1 text-[14px] font-bold transition-colors duration-300 ${cls}`}
                 style={quicksand}
-                title={isMastered ? "Locked in" : wasRequeued ? "Coming back around" : undefined}
+                title={isMastered ? "Locked in" : isCurrent ? "Up now" : wasRequeued ? "Coming back around" : undefined}
               >
                 {isMastered && <span aria-hidden="true">✓ </span>}
                 {w.thai}
