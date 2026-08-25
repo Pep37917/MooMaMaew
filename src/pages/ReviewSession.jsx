@@ -329,7 +329,7 @@ function SessionSummary({ words, results, attempts, onBack }) {
     : { emoji: "🌱", title: "Good grind — that's how it sticks." };
 
   return (
-    <div className="relative z-10 mx-auto max-w-[620px] px-6 pt-4 pb-16 text-center" style={{ animation: "mmm-rise 0.45s ease both" }}>
+    <div className="relative z-10 min-h-[calc(100vh-96px)] flex flex-col items-center justify-center mx-auto max-w-[620px] w-full px-6 py-14 text-center" style={{ animation: "mmm-rise 0.45s ease both" }}>
       <div className="text-[54px] leading-none" aria-hidden="true">{verdict.emoji}</div>
       <h2 className="mt-3 mb-2 text-[28px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
         {verdict.title}
@@ -338,7 +338,7 @@ function SessionSummary({ words, results, attempts, onBack }) {
         You nailed <span className="font-bold text-[#2D3748] dark:text-[#E8F0F8]">{firstTry}</span> of {words.length} words on the first try.
       </p>
 
-      <div className="flex flex-col gap-2.5 text-left">
+      <div className="w-full flex flex-col gap-2.5 text-left">
         {words.map((w) => {
           const ok = !!results[w.id];
           const tries = attempts[w.id] ?? 1;
