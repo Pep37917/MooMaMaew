@@ -1,31 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { TONES, TONE_BY_ID, shuffle } from "../../utils/tones.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
-
-// The five Thai tones. `label`/`thai` are only used in the post-check reveal (never
-// shown on the options themselves — those are speaker-only, see `options` below, so
-// the tone must be identified by ear). Only three options show per question (the
-// correct one + two distractors) — see `options` in the component.
-const TONES = [
-  { id: "mid",     label: "Mid",     thai: "สามัญ" },
-  { id: "low",     label: "Low",     thai: "เอก" },
-  { id: "falling", label: "Falling", thai: "โท" },
-  { id: "high",    label: "High",    thai: "ตรี" },
-  { id: "rising",  label: "Rising",  thai: "จัตวา" },
-];
-const TONE_BY_ID = Object.fromEntries(TONES.map((t) => [t.id, t]));
-
-// Fisher–Yates — used to shuffle the tone choices so the correct one isn't always first.
-function shuffle(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 // Forgiving meaning check — accepts any listed synonym, tolerant of plurals, a
 // leading "the/a", or extra words around the core term ("the forest" → forest).

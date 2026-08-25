@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useUndo } from "../context/UndoContext.jsx";
+import { TONES, TONE_BY_ID, shuffle } from "../utils/tones.js";
 import DictionaryPage, { DICTIONARY } from "./DictionaryPage.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
@@ -14,6 +15,7 @@ const WORDS = [
     id: "tuyen",
     thai: "ตู้เย็น",
     roman: "dtûu-yen",
+    tone: "falling", // leading syllable "dtûu" — the one the tone quiz asks about
     definition: "fridge",
     accepted: ["fridge", "refrigerator", "the fridge"],
     tags: ["General", "Common Use"],
@@ -38,6 +40,7 @@ const WORDS = [
     id: "maa",
     thai: "หมา",
     roman: "mǎa",
+    tone: "rising",
     definition: "dog",
     accepted: ["dog", "a dog"],
     tags: ["General", "Animals"],
@@ -104,7 +107,7 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
         </button>
 
         <h1 className="m-0 text-[19px] text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>
-          Vocabulary <span className="font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>Meaning</span>
+          Vocabulary <span className="font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>Review</span>
         </h1>
 
         <div
@@ -184,42 +187,71 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
 
 function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnswered, onUndoAnswer, onNext }) {
   const [value, setValue] = useState("");
-  const [answered, setAnswered] = useState(false);
-  const [correct, setCorrect] = useState(false);
+  const [tone, setTone] = useState(null);
+  const [checked, setChecked] = useState(false);
   const { pushUndo, discardUndo } = useUndo();
 
-  // This ReviewCard remounts (fresh key={word.id}) on "Next word" — if its submit-undo
-  // entry is still on the stack when that happens, drop it, since reversing
-  // answered/correct on a dead instance would be a silent no-op.
+  // Fresh distractors per word (this component remounts on Next, see the parent's
+  // key={`${word.id}-${attemptNumber}`}, so a plain mount-time memo is enough — no
+  // need to key off an attempt counter the way a persistent component would).
+  const options = useMemo(() => {
+    const distractors = shuffle(TONES.filter((t) => t.id !== word.tone)).slice(0, 2);
+    return shuffle([TONE_BY_ID[word.tone], ...distractors]);
+  }, [word]);
+
+  // This ReviewCard remounts (fresh key={word.id}-attempt) on "Next word" — if its
+  // submit-undo entry is still on the stack when that happens, drop it, since
+  // reversing checked/tone/value on a dead instance would be a silent no-op.
   const pendingUndoId = useRef(null);
   useEffect(() => () => discardUndo(pendingUndoId.current), [discardUndo]);
 
   const accepted = [word.definition, ...word.accepted].map(normalize);
+  const canCheck = value.trim().length > 0 && tone != null;
+  const toneOkNow = tone === word.tone;
+  const meaningOkNow = accepted.includes(normalize(value));
+  const correct = toneOkNow && meaningOkNow;
 
   const submit = (e) => {
     e.preventDefault();
-    if (!value.trim() || answered) return;
+    if (!canCheck || checked) return;
     pendingUndoId.current = pushUndo({
       label: "Answer submission",
-      // value stays — still there to edit/resubmit; onUndoAnswer drops the recorded
-      // result so the resubmission is the one that counts toward first-try accuracy
-      undo: () => { setAnswered(false); setCorrect(false); onUndoAnswer(); },
+      // value/tone stay — still there to edit/resubmit; onUndoAnswer drops the
+      // recorded result so the resubmission is the one that counts toward scoring
+      undo: () => { setChecked(false); onUndoAnswer(); },
     });
-    const isCorrect = accepted.includes(normalize(value));
-    setCorrect(isCorrect);
-    setAnswered(true);
-    onAnswered(isCorrect);
+    setChecked(true);
+    onAnswered(correct);
   };
+
+  // 1–3 picks a tone option (only while the meaning input isn't focused, so digits
+  // meant for the answer still type normally); Enter checks once both are picked.
+  useEffect(() => {
+    if (checked) return;
+    const onKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.activeElement?.tagName === "INPUT") return;
+      if (/^[1-9]$/.test(e.key)) {
+        const n = Number(e.key);
+        if (n >= 1 && n <= options.length) {
+          e.preventDefault();
+          setTone(options[n - 1].id);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [checked, options]);
 
   return (
     <>
-      {/* ── hero: the prompt word + (once answered) pronunciation ── */}
+      {/* ── hero: the prompt word + (once checked) pronunciation ── */}
       <section className="relative bg-gradient-to-b from-[#DCEFA2] to-[#E9F5CC] dark:from-[#1A2A12] dark:to-[#15230E] transition-colors duration-300 px-6 py-12 lg:py-14">
         <div className="flex items-center justify-center gap-4">
           <span className="text-[clamp(52px,9vw,84px)] font-black leading-none text-[#1B2A12] dark:text-[#EAF5CC]" style={nunito}>
             {word.thai}
           </span>
-          {answered && (
+          {checked && (
             <button
               aria-label="Play pronunciation"
               title="Play pronunciation"
@@ -233,9 +265,44 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnsw
       </section>
 
       <div className="relative z-10 mx-auto max-w-[1180px] px-6 lg:px-10 pt-8 pb-16">
-        {/* ── answer box ── */}
-        {!answered ? (
-          <form onSubmit={submit}>
+        {/* ── answer box: tone + meaning together, one Check ── */}
+        {!checked ? (
+          <form onSubmit={submit} className="mx-auto max-w-[520px]">
+            <div className="mb-2 flex items-baseline justify-center gap-2">
+              <h3 className="m-0 text-[17px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+                Which tone is this?
+              </h3>
+              <span className="text-[12px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
+                tap, or press 1–{options.length}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5 mb-7">
+              {options.map((t, i) => {
+                const selected = tone === t.id;
+                const cls = selected
+                  ? "bg-[#F1F8E2] dark:bg-[#16260E] border-[#7BC74D] text-[#3E7A2E] dark:text-[#A8E06C]"
+                  : "bg-white dark:bg-[#0F1E35] border-[#E2E8F0] dark:border-[#243A56] text-[#5A6A70] dark:text-[#9FB6C0] hover:border-[#B7DE92] dark:hover:border-[#3C5A2A]";
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTone(t.id)}
+                    aria-pressed={selected}
+                    aria-label={`${i + 1}: ${t.label} tone`}
+                    className={`relative flex items-center justify-center rounded-2xl border-2 px-1 py-6 cursor-pointer transition-colors duration-150 ${cls}`}
+                  >
+                    <span aria-hidden="true" className="absolute top-2 left-2.5 text-[13px] font-black leading-none opacity-70" style={nunito}>
+                      {i + 1}
+                    </span>
+                    <SpeakerIcon className="w-6 h-6" />
+                  </button>
+                );
+              })}
+            </div>
+
+            <h3 className="mb-2 text-center text-[17px] font-black text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>
+              What does it mean?
+            </h3>
             <div className="flex items-stretch gap-3 rounded-2xl border-2 border-[#B9D98A] dark:border-[#3A5A2A] bg-[#F1F8E2] dark:bg-[#14210D] overflow-hidden focus-within:border-[#7BC74D] transition-colors">
               <input
                 autoFocus
@@ -247,7 +314,7 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnsw
               />
               <button
                 type="submit"
-                disabled={!value.trim()}
+                disabled={!canCheck}
                 className="shrink-0 px-6 my-2 mr-2 rounded-xl bg-[#4E9A46] disabled:bg-[#B9C9A8] text-white text-[15px] font-extrabold cursor-pointer disabled:cursor-not-allowed border-none transition-colors hover:bg-[#3E7A2E]"
                 style={nunito}
               >
@@ -259,42 +326,48 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnsw
             </p>
           </form>
         ) : (
-          <div
-            className={`flex items-center gap-3 rounded-2xl border-2 px-6 py-4 ${
-              correct
-                ? "border-[#8FD46A] bg-[#EBF7DC] dark:border-[#3A6A2A] dark:bg-[#16260E]"
-                : "border-[#F0A79F] bg-[#FCECEA] dark:border-[#6A2A28] dark:bg-[#2A1512]"
-            }`}
-            style={{ animation: "mmm-rise 0.4s ease both" }}
-          >
-            <span
-              className={`flex items-center justify-center w-8 h-8 rounded-full shrink-0 text-white ${correct ? "bg-[#4E9A46]" : "bg-[#D9534F]"}`}
-            >
-              {correct ? <CheckIcon className="w-5 h-5" /> : <CrossIcon className="w-4 h-4" />}
-            </span>
-            <div className="min-w-0">
-              <p className={`m-0 text-[15px] font-extrabold ${correct ? "text-[#2E6A22] dark:text-[#A8E06C]" : "text-[#A33530] dark:text-[#F0A79F]"}`} style={nunito}>
-                {correct ? "Correct!" : "Not quite —"}
-                <span className="font-bold" style={quicksand}>
-                  {" "}you wrote “{value.trim()}”.
-                </span>
+          <div className="mx-auto max-w-[520px]" style={{ animation: "mmm-rise 0.4s ease both" }}>
+            {!toneOkNow && (
+              <p className="mb-2 text-center text-[13px] font-bold text-[#C23B3B] dark:text-[#F0A0A0]" style={quicksand}>
+                Correct tone: {TONE_BY_ID[word.tone].label} ({TONE_BY_ID[word.tone].thai})
               </p>
-              {!correct && (
-                <>
+            )}
+            <div
+              className={`flex items-center gap-3 rounded-2xl border-2 px-6 py-4 ${
+                correct
+                  ? "border-[#8FD46A] bg-[#EBF7DC] dark:border-[#3A6A2A] dark:bg-[#16260E]"
+                  : "border-[#F0A79F] bg-[#FCECEA] dark:border-[#6A2A28] dark:bg-[#2A1512]"
+              }`}
+            >
+              <span
+                className={`flex items-center justify-center w-8 h-8 rounded-full shrink-0 text-white ${correct ? "bg-[#4E9A46]" : "bg-[#D9534F]"}`}
+              >
+                {correct ? <CheckIcon className="w-5 h-5" /> : <CrossIcon className="w-4 h-4" />}
+              </span>
+              <div className="min-w-0">
+                <p className={`m-0 text-[15px] font-extrabold ${correct ? "text-[#2E6A22] dark:text-[#A8E06C]" : "text-[#A33530] dark:text-[#F0A79F]"}`} style={nunito}>
+                  {correct ? "Correct!" : "Not quite —"}
+                  <span className="font-bold" style={quicksand}>
+                    {" "}you wrote “{value.trim()}”.
+                  </span>
+                </p>
+                {!meaningOkNow && (
                   <p className="m-0 text-[14px] text-[#5A6A70] dark:text-[#9FB6C0]" style={quicksand}>
                     The answer is <span className="font-bold text-[#2D3748] dark:text-[#E8F0F8]">{word.definition}</span>.
                   </p>
+                )}
+                {!correct && (
                   <p className="m-0 mt-1 text-[14px] font-bold text-[#A33530] dark:text-[#F0A79F]" style={quicksand}>
                     We&rsquo;ll bring this one back around so you can nail it.
                   </p>
-                </>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}
 
-        {/* ── reveal: everything below appears only after answering ── */}
-        {answered && (
+        {/* ── reveal: everything below appears only after checking ── */}
+        {checked && (
           <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-10 mt-10" style={{ animation: "mmm-rise 0.5s 0.1s ease both" }}>
             <MeaningColumn word={word} onOpenWord={onOpenWord} />
             <SideColumn word={word} onOpenWord={onOpenWord} onOpenComposition={onOpenComposition} />
@@ -302,7 +375,7 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnsw
         )}
 
         {/* ── next ── */}
-        {answered && (
+        {checked && (
           <div className="flex justify-center mt-12" style={{ animation: "mmm-rise 0.5s 0.25s ease both" }}>
             <button
               onClick={() => onNext(correct)}
