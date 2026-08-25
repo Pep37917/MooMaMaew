@@ -615,11 +615,22 @@ function ResultView({ prompt, result, onOpenWord, onNext }) {
                       onClick={() => dictValid && onOpenWord(w.id)}
                       disabled={!dictValid}
                       title={dictValid ? `Open “${w.thai}” in the dictionary` : `No dictionary entry for “${w.thai}” yet`}
-                      className={`flex flex-col items-center gap-0.5 rounded-xl px-4 py-2 border-none text-white shadow-sm transition-transform duration-200 ${
+                      className={`relative flex flex-col items-center gap-0.5 rounded-xl px-4 py-2 border-none text-white shadow-sm transition-transform duration-200 ${
                         dictValid ? "cursor-pointer hover:-translate-y-0.5" : "cursor-default"
                       }`}
                       style={{ background: bg, animation: `mmm-pop 0.45s ${0.15 + i * 0.1}s cubic-bezier(.34,1.56,.64,1) both` }}
                     >
+                      {/* recognized (matched a prompt category) vs. free-typed — same
+                          ✓ convention as the "Possible Answers" list below */}
+                      {w.category && (
+                        <span
+                          aria-hidden="true"
+                          title="Recognized word"
+                          className="absolute -top-1.5 -right-1.5 flex items-center justify-center w-4.5 h-4.5 rounded-full bg-white text-[#4E9A46] text-[10px] font-black leading-none shadow-sm"
+                        >
+                          ✓
+                        </span>
+                      )}
                       <span className="text-[18px] font-black leading-none" style={nunito}>{w.thai}</span>
                       {w.category && (
                         <span className="text-[10px] font-bold uppercase tracking-wide opacity-90" style={quicksand}>{w.category}</span>
