@@ -300,7 +300,7 @@ export default function AlternativeReviewSession({
         )}
       </div>
 
-      {dictId && <DictionaryPage entryId={dictId} onBack={() => setDictId(null)} />}
+      {dictId && <DictionaryPage entryId={dictId} onBack={() => setDictId(null)} onBackToDashboard={onBack} />}
     </>
   );
 }
