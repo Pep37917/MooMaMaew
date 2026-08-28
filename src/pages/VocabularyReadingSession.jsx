@@ -1,92 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import BatchReview from "../components/reading/BatchReview.jsx";
+import { wordsByIds } from "../data/words.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
-// ── placeholder new-word queue (replace with API fetch) ──
-// e.g. useEffect(() => { fetch("/api/lessons/next").then(r => r.json()).then(setWords) }, [])
-// Each word is read through 3 subpages, in order: word+synonyms, translation+explanation, examples.
-// `tone` (one of mid/low/falling/high/rising) and `accept` (acceptable English meanings)
-// feed the batch review that fires after every BATCH_SIZE words — see BatchReview.jsx.
-const WORDS = [
-  {
-    id: "mai",
-    thai: "ไม่",
-    roman: "mâi",
-    tone: "falling",
-    synonyms: ["ไม่ใช่", "เปล่า"],
-    en: "No, Refusal",
-    accept: ["no", "not", "refusal", "negation"],
-    explanation: "Used right before a verb or adjective to negate it — the single most common way to say “no” or “not” in Thai.",
-    examples: [
-      { thai: "ฉันไม่ชอบกาแฟ", en: "I don't like coffee" },
-      { thai: "เขาไม่มาวันนี้", en: "He isn't coming today" },
-      { thai: "ไม่เป็นไร", en: "It's okay / Never mind" },
-    ],
-  },
-  {
-    id: "muu",
-    thai: "หมู",
-    roman: "mǔu",
-    tone: "rising",
-    synonyms: ["สุกร"],
-    en: "Pig, Pork",
-    accept: ["pig", "pork"],
-    explanation: "Refers to the animal or its meat — “หมูทอด” is fried pork, one of the most common dishes on a Thai menu.",
-    examples: [
-      { thai: "ฉันสั่งข้าวหมูทอด", en: "I ordered fried pork with rice" },
-      { thai: "หมูตัวนี้อ้วนมาก", en: "This pig is very fat" },
-      { thai: "แกงหมูอร่อยไหม", en: "Is the pork curry good?" },
-    ],
-  },
-  {
-    id: "nam",
-    thai: "น้ำ",
-    roman: "náam",
-    tone: "high",
-    synonyms: ["ชล"],
-    en: "Water",
-    accept: ["water"],
-    explanation: "The everyday word for water — also the root of countless compounds like “น้ำแข็ง” (ice) and “น้ำตา” (tears).",
-    examples: [
-      { thai: "ขอน้ำหนึ่งแก้ว", en: "May I have a glass of water" },
-      { thai: "น้ำเย็นไหม", en: "Is the water cold?" },
-      { thai: "ฉันหิวน้ำ", en: "I'm thirsty" },
-    ],
-  },
-  {
-    id: "kin",
-    thai: "กิน",
-    roman: "kin",
-    tone: "mid",
-    synonyms: ["ทาน", "รับประทาน"],
-    en: "Eat",
-    accept: ["eat", "to eat"],
-    explanation: "The casual verb for eating or drinking. In polite settings, swap it for “ทาน” or the formal “รับประทาน”.",
-    examples: [
-      { thai: "กินข้าวหรือยัง", en: "Have you eaten yet?" },
-      { thai: "ฉันกินผลไม้ทุกวัน", en: "I eat fruit every day" },
-      { thai: "อยากกินอะไร", en: "What do you want to eat?" },
-    ],
-  },
-  {
-    id: "paa",
-    thai: "ป่า",
-    roman: "pàa",
-    tone: "low",
-    synonyms: ["พง", "ไพร"],
-    en: "Forest",
-    accept: ["forest", "jungle", "woods"],
-    explanation: "Wild, forested land — “ป่าไม้” means woodland and “สัตว์ป่า” means wild animals.",
-    examples: [
-      { thai: "ในป่ามีต้นไม้เยอะ", en: "There are many trees in the forest" },
-      { thai: "เราเดินเข้าไปในป่า", en: "We walked into the forest" },
-      { thai: "สัตว์ป่าน่ากลัว", en: "Wild animals are scary" },
-    ],
-  },
-];
+// ── today's lesson queue (placeholder — replace with an API fetch) ──
+// e.g. useEffect(() => { fetch("/api/lessons/next").then(r => r.json()).then(setIds) }, [])
+// Full word data lives in src/data/words.js; a lesson is just an ordered list of ids.
+// Each word is read through 3 subpages: word+alternatives, translation+explanation, examples.
+const WORDS = wordsByIds(["mai", "muu", "nam", "kin", "paa"]);
 
 const SLIDES_PER_WORD = 3;
 const TOTAL_STEPS = WORDS.length * SLIDES_PER_WORD;
@@ -242,19 +166,19 @@ function WordSlide({ word }) {
         </button>
       </div>
 
-      {word.synonyms.length > 0 && (
+      {word.thaiAlt.length > 0 && (
         <div className="flex flex-col items-center gap-2.5">
           <span className="text-[14px] italic text-[#5A6A78] dark:text-[#8AA6C4]" style={quicksand}>
             (other thai synonyms)
           </span>
           <div className="flex flex-wrap justify-center gap-2.5">
-            {word.synonyms.map((s) => (
+            {word.thaiAlt.map((a) => (
               <span
-                key={s}
+                key={a.thai}
                 className="rounded-full bg-white/70 dark:bg-white/10 px-4 py-1.5 text-[17px] font-bold text-[#2D3748] dark:text-[#E8F0F8]"
                 style={quicksand}
               >
-                {s}
+                {a.thai}
               </span>
             ))}
           </div>

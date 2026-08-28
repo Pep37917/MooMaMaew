@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useUndo } from "../context/UndoContext.jsx";
 import { TIERS, tierForPct } from "../utils/masteryTier.js";
+import { WORDS } from "../data/words.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -41,123 +42,9 @@ const CLAUSES = [
   { id: "koew", label: "เกอว", alive: true,  letters: ["ว"] },
 ];
 
-// ── placeholder dictionary (replace with API fetch keyed by word id) ──
-// e.g. useEffect(() => { fetch(`/api/dictionary/${id}`).then(r => r.json()).then(setEntry) }, [id])
-// finalConsonant is the word's ตัวสะกด, or null for an open syllable (no final consonant).
-export const DICTIONARY = {
-  yen: {
-    id: "yen",
-    thai: "เย็น",
-    en: "cool / cold",
-    roman: "yen",
-    pct: 100,
-    definition: "cold",
-    clusterTags: [
-      { cluster: "general", label: "General" },
-      { cluster: "travel",  label: "Travel" },
-    ],
-    typeTags: ["Adjective", "Common Use"],
-    thaiAlt: [{ thai: "หนาว" }],
-    engAlt: "chilly, cool",
-    userSyns: ["chilled"],
-    explanation: "Describes a low temperature — of weather, an object, or a drink. “น้ำเย็น” is cold water, and a fridge is literally a “ตู้เย็น” (cold cabinet).",
-    finalConsonant: "น",
-    examples: [
-      { thai: "วันนี้อากาศเย็นมาก",         en: "The weather is very cold today" },
-      { thai: "ขอน้ำเย็นแก้วนึงครับ",       en: "Can I get a glass of cold water, please" },
-      { thai: "ห้องนี้แอร์เย็นเกินไป",       en: "The AC in this room is too cold" },
-    ],
-    // 5 words built from this one — picked at random each day (placeholder: static for now).
-    compositions: [
-      { id: "tuyen",    thai: "ตู้เย็น",   en: "Fridge" },
-      { id: "namyen",   thai: "น้ำเย็น",   en: "Cold water" },
-      { id: "hongyen",  thai: "ห้องเย็น",  en: "Cold room" },
-      { id: "jaiyen",   thai: "ใจเย็น",    en: "Calm, cool-hearted" },
-      { id: "akatyen",  thai: "อากาศเย็น", en: "Cool weather" },
-    ],
-    stats: { meaningCorrect: 82, altReviewCorrect: 64 },
-  },
-  tu: {
-    id: "tu",
-    thai: "ตู้",
-    en: "cabinet / cupboard",
-    roman: "dtûu",
-    pct: 45,
-    definition: "cabinet",
-    clusterTags: [
-      { cluster: "work",   label: "Work" },
-      { cluster: "school", label: "School" },
-    ],
-    typeTags: ["Noun"],
-    thaiAlt: [{ thai: "ตู้เก็บของ" }],
-    engAlt: "cupboard, locker",
-    userSyns: [],
-    explanation: "A boxy piece of furniture with doors or drawers for storing things. Combined with เย็น (cold) it forms “ตู้เย็น”, a fridge.",
-    finalConsonant: null,
-    examples: [
-      { thai: "ช่วยเก็บจานเข้าตู้ด้วย",       en: "Please put the plates back in the cabinet" },
-      { thai: "กุญแจตู้อยู่ไหน",             en: "Where's the key to the cabinet" },
-      { thai: "ตู้ใบนี้ใหญ่เกินไปสำหรับห้อง", en: "This cabinet is too big for the room" },
-    ],
-    // 5 words built from this one — picked at random each day (placeholder: static for now).
-    compositions: [
-      { id: "tuyen",       thai: "ตู้เย็น",     en: "Fridge" },
-      { id: "tuseuapha",   thai: "ตู้เสื้อผ้า", en: "Wardrobe" },
-      { id: "tueakasan",   thai: "ตู้เอกสาร",   en: "Filing cabinet" },
-      { id: "tunirapai",   thai: "ตู้นิรภัย",   en: "Safe, vault" },
-      { id: "tupraisanee", thai: "ตู้ไปรษณีย์", en: "Mailbox" },
-    ],
-    stats: { meaningCorrect: 55, altReviewCorrect: 40 },
-  },
-  tuyen: {
-    id: "tuyen",
-    thai: "ตู้เย็น",
-    en: "fridge, refrigerator",
-    roman: "dtûu-yen",
-    pct: 0,
-    definition: "fridge",
-    clusterTags: [
-      { cluster: "general", label: "General" },
-    ],
-    typeTags: ["Noun", "Common Use"],
-    thaiAlt: [{ thai: "ตู้แช่" }],
-    engAlt: "refrigerator, icebox",
-    userSyns: ["cooler"],
-    explanation: "Built from ตู้ (cabinet) + เย็น (cold) — literally a “cold cabinet”, and the everyday word for the kitchen appliance that keeps food cool.",
-    finalConsonant: "น",
-    examples: [
-      { thai: "ฉันหาไอศกรีมในตู้เย็นไม่เจอ", en: "I couldn't find the ice cream in the fridge" },
-      { thai: "ตู้เย็นเสียตั้งแต่เมื่อวาน",   en: "The fridge has been broken since yesterday" },
-      { thai: "ช่วยปิดตู้เย็นด้วย",           en: "Please close the fridge" },
-    ],
-    compositions: [],
-    stats: { meaningCorrect: 0, altReviewCorrect: 0 },
-  },
-  khiao: {
-    id: "khiao",
-    thai: "เขียว",
-    en: "green",
-    roman: "khǐao",
-    pct: 40,
-    definition: "green",
-    clusterTags: [
-      { cluster: "general", label: "General" },
-    ],
-    typeTags: ["Adjective", "Common Use"],
-    thaiAlt: [{ thai: "สีเขียว" }],
-    engAlt: "green-colored",
-    userSyns: [],
-    explanation: "The color green — of leaves, unripe fruit, or a traffic light. Usually paired with สี (color) as “สีเขียว” when naming the color itself.",
-    finalConsonant: "ว",
-    examples: [
-      { thai: "ใบไม้สีเขียว",           en: "The leaves are green" },
-      { thai: "ไฟเขียวแล้ว ไปได้เลย",   en: "The light is green — you can go" },
-      { thai: "เต่าตัวนี้สีเขียวเข้ม",   en: "This turtle is dark green" },
-    ],
-    compositions: [],
-    stats: { meaningCorrect: 48, altReviewCorrect: 35 },
-  },
-};
+// The dictionary reads straight from the shared word bank — see src/data/words.js
+// for the schema. Aliased and re-exported so existing importers keep working.
+export const DICTIONARY = WORDS;
 
 export default function DictionaryPage({ entryId, onBack, onBackToDashboard, onOpenWord = (t) => console.log(`→ dictionary: ${t}`) }) {
   const { user } = useAuth();
@@ -400,7 +287,7 @@ function MeaningColumn({ word, onOpenWord, onOpenComposition }) {
 
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
           <Row label="Alternative">
-            <span className="text-[17px] text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.engAlt}</span>
+            <span className="text-[17px] text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.engAlt.join(", ")}</span>
           </Row>
           <Row label="User Synonyms">
             <div className="flex flex-wrap items-center gap-2.5">

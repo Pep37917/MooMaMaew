@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import DictionaryPage, { DICTIONARY } from "./DictionaryPage.jsx";
+import { wordsByIds } from "../data/words.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -11,33 +12,19 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 // `required` is how many words the user must submit before moving on — simpler images
 // ask for fewer (3), busier/more complex ones ask for more (5+).
 // `words` groups the prompt's recognized vocabulary by *word type* (noun/adjective/
-// slang…) purely for labeling. Words are submitted one at a time (not a full sentence);
-// whichever submitted word matches an `accepted` entry gets tagged with that word type —
-// unrecognized words still count toward `required`, there's just no tag/color for them.
+// slang…) purely for labeling; each group lists word ids into src/data/words.js.
+// Words are submitted one at a time (not a full sentence); whichever submitted word
+// matches an accepted id gets tagged with that word type — unrecognized words still
+// count toward `required`, there's just no tag/color for them.
 const PROMPTS = [
   {
     id: "turtle",
     art: "turtle",
     required: 3,
     words: [
-      {
-        id: "noun", category: "Noun", color: "#B678E0",
-        accepted: [{ id: "tao", thai: "เต่า", en: "Turtle" }],
-      },
-      {
-        id: "adjective", category: "Adjective", color: "#4FB06A",
-        accepted: [
-          { id: "khiao", thai: "เขียว", en: "Green" },
-          { id: "yai",   thai: "ใหญ่",  en: "Big" },
-        ],
-      },
-      {
-        id: "slang", category: "Slang", color: "#F0865E",
-        accepted: [
-          { id: "kord", thai: "โคตร", en: "Extremely (slang)" },
-          { id: "maak", thai: "มาก",  en: "Very" },
-        ],
-      },
+      { id: "noun",      category: "Noun",      color: "#B678E0", accepted: wordsByIds(["tao"]) },
+      { id: "adjective", category: "Adjective", color: "#4FB06A", accepted: wordsByIds(["khiao", "yai"]) },
+      { id: "slang",     category: "Slang",     color: "#F0865E", accepted: wordsByIds(["kord", "maak"]) },
     ],
     // model answers shown on the evaluation page (placeholder — API later)
     solutions: [

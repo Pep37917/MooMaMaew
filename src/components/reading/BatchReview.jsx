@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { TONES, TONE_BY_ID, shuffle } from "../../utils/tones.js";
+import { acceptedMeanings } from "../../data/words.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -10,15 +11,12 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 function meaningMatches(word, typed) {
   const nu = typed.trim().toLowerCase().replace(/^(the|a|an)\s+/, "");
   if (!nu) return false;
-  return word.accept.some((a) => {
-    const na = a.toLowerCase();
-    return nu === na || nu.includes(na);
-  });
+  return acceptedMeanings(word).some((na) => nu === na || nu.includes(na));
 }
 
 /**
  * Batch review — fires after every batch of read words (see VocabularyReadingSession).
- * words: the batch just read, each { id, thai, roman, en, tone, accept: [string] }.
+ * words: the batch just read — word records from src/data/words.js.
  * onDone advances to the next reading batch (or finishes); onBack returns home.
  */
 export default function BatchReview({ words, onDone, onBack }) {
@@ -347,7 +345,7 @@ export default function BatchReview({ words, onDone, onBack }) {
               </p>
             ) : (
               <p className="mt-2.5 text-[13px] font-bold text-[#C23B3B] dark:text-[#F0A0A0]" style={quicksand}>
-                Accepted answers: {word.accept.join(", ")}
+                Accepted answers: {acceptedMeanings(word).join(", ")}
               </p>
             )}
             {fullyCorrectNow ? (

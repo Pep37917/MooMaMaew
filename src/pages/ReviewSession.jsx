@@ -2,60 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useUndo } from "../context/UndoContext.jsx";
 import { TONES, TONE_BY_ID, shuffle } from "../utils/tones.js";
+import { wordsByIds, acceptedMeanings, tagLabels } from "../data/words.js";
 import DictionaryPage, { DICTIONARY } from "./DictionaryPage.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
-// ── placeholder review queue (replace with API fetch) ──
-// e.g. useEffect(() => { fetch("/api/reviews/next").then(r => r.json()).then(setQueue) }, [])
-// `accepted` is the grading list; everything else is revealed only once the user answers.
-const WORDS = [
-  {
-    id: "tuyen",
-    thai: "ตู้เย็น",
-    roman: "dtûu-yen",
-    tone: "falling", // leading syllable "dtûu" — the one the tone quiz asks about
-    definition: "fridge",
-    accepted: ["fridge", "refrigerator", "the fridge"],
-    tags: ["General", "Common Use"],
-    thaiAlt: [{ thai: "ตู้แช่", en: "chiller" }],
-    engAlt: ["refrigerator", "icebox"],
-    userSyns: ["cooler"],
-    example: {
-      thai: "ฉันหาไอศกรีมในตู้เย็นไม่เจอ",
-      en: "Damn I couldn't find the ice cream in the fridge",
-    },
-    composition: [
-      { id: "tu",  thai: "ตู้",   en: "Cabinet" },
-      { id: "yen", thai: "เย็น", en: "Cold" },
-    ],
-    dictionaries: [
-      { id: "gt", name: "Google Translate", kind: "google" },
-      { id: "longdo", name: "Longdo", kind: "generic" },
-    ],
-    note: null,
-  },
-  {
-    id: "maa",
-    thai: "หมา",
-    roman: "mǎa",
-    tone: "rising",
-    definition: "dog",
-    accepted: ["dog", "a dog"],
-    tags: ["General", "Animals"],
-    thaiAlt: [{ thai: "สุนัข", en: "dog (formal)" }],
-    engAlt: ["hound", "pup"],
-    userSyns: [],
-    example: {
-      thai: "หมาตัวนี้น่ารักมาก",
-      en: "This dog is very cute",
-    },
-    composition: [],
-    dictionaries: [{ id: "gt", name: "Google Translate", kind: "google" }],
-    note: "Barks at the mail carrier every morning 🐶",
-  },
-];
+// ── today's review queue (placeholder — replace with an API fetch) ──
+// e.g. useEffect(() => { fetch("/api/reviews/next").then(r => r.json()).then(setIds) }, [])
+// Full word data lives in src/data/words.js; a review queue is just a list of ids.
+const WORDS = wordsByIds(["tuyen", "maa"]);
 
 const normalize = (s) => s.trim().toLowerCase().replace(/[.!?]+$/, "");
 
@@ -192,10 +148,9 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnsw
   const pendingUndoId = useRef(null);
   useEffect(() => () => discardUndo(pendingUndoId.current), [discardUndo]);
 
-  const accepted = [word.definition, ...word.accepted].map(normalize);
   const canCheck = value.trim().length > 0 && tone != null;
   const toneOkNow = tone === word.tone;
-  const meaningOkNow = accepted.includes(normalize(value));
+  const meaningOkNow = acceptedMeanings(word).includes(normalize(value));
   const correct = toneOkNow && meaningOkNow;
 
   const submit = (e) => {
@@ -473,7 +428,7 @@ function MeaningColumn({ word, onOpenWord }) {
         </Row>
 
         <div className="flex flex-wrap gap-2">
-          {word.tags.map((t) => (
+          {tagLabels(word).map((t) => (
             <span key={t} className="rounded-full bg-[#8A94A8] dark:bg-white/10 px-3.5 py-1 text-[13px] font-bold text-white dark:text-[#D6E2F0]" style={quicksand}>
               {t}
             </span>
@@ -546,8 +501,8 @@ function MeaningColumn({ word, onOpenWord }) {
 
         <div>
           <h3 className="m-0 mb-1.5 text-[17px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Example</h3>
-          <p className="m-0 text-[17px] text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.example.thai}</p>
-          <p className="m-0 mt-0.5 text-[15px] italic text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{word.example.en}</p>
+          <p className="m-0 text-[17px] text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>{word.examples[0].thai}</p>
+          <p className="m-0 mt-0.5 text-[15px] italic text-[#7A8696] dark:text-[#8AA6C4]" style={quicksand}>{word.examples[0].en}</p>
         </div>
       </div>
     </section>
@@ -684,11 +639,11 @@ function SideColumn({ word, onOpenWord, onOpenComposition }) {
       </div>
 
       {/* word composition — only when the word is built from multiple parts */}
-      {word.composition.length > 0 && (
+      {word.compositions.length > 0 && (
         <div>
           <h3 className="m-0 mb-3 text-[20px] font-black italic text-[#1A202C] dark:text-[#F0F6FC]" style={nunito}>Word composition</h3>
           <div className="flex flex-wrap gap-3">
-            {word.composition.map((c) => {
+            {word.compositions.map((c) => {
               // Only parts with a dictionary entry are "valid" and open the dictionary subpage.
               const valid = !!DICTIONARY[c.id];
               return (
