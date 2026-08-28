@@ -175,7 +175,7 @@ export default function Dashboard() {
   const goToWord         = (id) => console.log(`→ Index tab, word: ${id}`);
   const startExtraReviews    = () => console.log("→ Extra Reviews (lowest-accuracy words queue)");
   const startSunsettedWords  = () => console.log("→ Sunsetted Words (long-untouched words queue)");
-  const goToBlog             = () => console.log("→ Blog page");
+  const goToArticles         = () => console.log("→ Articles page");
   const goToMilestones       = () => navigate("/milestones");
 
   // Each answered/completed review ticks the matching card's remaining count down by
@@ -255,7 +255,7 @@ export default function Dashboard() {
               <ReviewsAccuracyCard data={reviewsAccuracy} />
             </div>
             <div className="flex flex-col" style={{ animation: "mmm-rise 0.6s ease both", animationDelay: "0.18s" }}>
-              <NoticeBoardCard notices={notices} onVisitBlog={goToBlog} />
+              <NoticeBoardCard notices={notices} onVisitArticles={goToArticles} />
             </div>
           </div>
 

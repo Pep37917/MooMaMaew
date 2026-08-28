@@ -8,9 +8,9 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
  * active/inactive pill treatment as ReviewsAccuracyCard's range selector) letting
  * the user browse any past entry in `notices`, not just the newest.
  * notices: [{ id, version, date, items: string[] }] — ordered newest-first.
- * onVisitBlog — placeholder handler, wire to the real /blog route later.
+ * onVisitArticles — placeholder handler, wire to the real /articles route later.
  */
-export default function NoticeBoardCard({ notices, onVisitBlog }) {
+export default function NoticeBoardCard({ notices, onVisitArticles }) {
   const [selectedId, setSelectedId] = useState(notices[0]?.id);
   const selected = notices.find((n) => n.id === selectedId) ?? notices[0];
 
@@ -78,7 +78,7 @@ export default function NoticeBoardCard({ notices, onVisitBlog }) {
           )}
 
           <button
-            onClick={onVisitBlog}
+            onClick={onVisitArticles}
             className="
               mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border-none cursor-pointer
               bg-white dark:bg-[#0F1E35] px-4 py-2.5 text-[14px] font-extrabold
@@ -88,7 +88,7 @@ export default function NoticeBoardCard({ notices, onVisitBlog }) {
             "
             style={nunito}
           >
-            Visit our Blog <span aria-hidden="true">→</span>
+            Read our Articles <span aria-hidden="true">→</span>
           </button>
         </div>
     </section>

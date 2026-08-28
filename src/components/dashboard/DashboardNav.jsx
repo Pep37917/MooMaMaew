@@ -2,7 +2,13 @@ import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 
-const LINKS = ["Levels", "Blog", "Help"];
+// `to` routes the link; leave it off for a destination that doesn't exist yet — the
+// pill renders the same but sits inert until the route is added here.
+const LINKS = [
+  { label: "Clusters", to: "/clusters" },
+  { label: "Articles" },
+  { label: "Help" },
+];
 
 export default function DashboardNav() {
   const { user, signOut } = useAuth();
@@ -39,23 +45,27 @@ export default function DashboardNav() {
         <div className="mmm-desktop-nav flex items-center gap-3.5">
 
           {/* Nav pill buttons */}
-          {LINKS.map(label => (
-            <button
-              key={label}
-              className="
+          {LINKS.map(({ label, to }) => {
+            const cls = `
                 bg-[#E2E6EC] dark:bg-[#1C2E48]
                 text-[#3A4658] dark:text-[#D6E2F0]
+                no-underline inline-block
                 border-none rounded-full
                 px-5.5 py-2.25
                 text-[15px] font-semibold cursor-pointer
                 transition-colors duration-200
                 hover:bg-[#7BC74D] hover:text-white
-              "
-              style={{ fontFamily: "'Quicksand',sans-serif" }}
-            >
-              {label}
-            </button>
-          ))}
+              `;
+            return to ? (
+              <Link key={label} to={to} className={cls} style={{ fontFamily: "'Quicksand',sans-serif" }}>
+                {label}
+              </Link>
+            ) : (
+              <button key={label} className={cls} style={{ fontFamily: "'Quicksand',sans-serif" }}>
+                {label}
+              </button>
+            );
+          })}
 
           {/* Avatar + dropdown */}
           <div ref={ref} className="relative">
@@ -166,22 +176,32 @@ export default function DashboardNav() {
           rounded-2xl border border-[#E2E8F0] dark:border-[#243A56]
           shadow-[0_8px_28px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]
         " style={{ animation: "mmm-fade 0.2s ease" }}>
-          {LINKS.map(label => (
-            <button
-              key={label}
-              className="
+          {LINKS.map(({ label, to }) => {
+            const cls = `
                 bg-[#E2E6EC] dark:bg-[#1C2E48]
                 text-[#3A4658] dark:text-[#D6E2F0]
+                no-underline text-center
                 border-none rounded-xl py-2.5
                 text-[15px] font-semibold cursor-pointer
                 transition-colors duration-200
                 hover:bg-[#7BC74D] hover:text-white
-              "
-              style={{ fontFamily: "'Quicksand',sans-serif" }}
-            >
-              {label}
-            </button>
-          ))}
+              `;
+            return to ? (
+              <Link
+                key={label}
+                to={to}
+                onClick={() => setMenuOpen(false)}
+                className={cls}
+                style={{ fontFamily: "'Quicksand',sans-serif" }}
+              >
+                {label}
+              </Link>
+            ) : (
+              <button key={label} className={cls} style={{ fontFamily: "'Quicksand',sans-serif" }}>
+                {label}
+              </button>
+            );
+          })}
 
           <div className="flex items-center gap-3 mt-1 pt-3 border-t border-[#E2E8F0] dark:border-[#243A56]">
             <div
