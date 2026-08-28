@@ -9,14 +9,16 @@ import { SunsetIcon } from "./DictionaryPage.jsx";
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
-// Three provisional expertise levels, bucketed off average cluster progress — the
-// exact tiers/thresholds are still TBD, this is just enough to show something real.
+// Expertise level, bucketed off how many words the learner has carried all the way to
+// the Sunset tier (100% mastery — see utils/masteryTier.js). `min` is a word count.
+// NOTE: these thresholds are scaled to the 27-word placeholder vocabulary so every tier
+// is reachable in the prototype — retune them against real vocabulary size before launch.
 const LEVELS = [
   { id: "beginner",     label: "Beginner",     min: 0,  icon: "🌱" },
-  { id: "intermediate", label: "Intermediate", min: 34, icon: "🌿" },
-  { id: "advanced",     label: "Advanced",     min: 67, icon: "🌟" },
+  { id: "intermediate", label: "Intermediate", min: 5,  icon: "🌿" },
+  { id: "advanced",     label: "Advanced",     min: 15, icon: "🌟" },
 ];
-const levelForPct = (pct) => [...LEVELS].reverse().find((l) => pct >= l.min);
+const levelForSunsetCount = (n) => [...LEVELS].reverse().find((l) => n >= l.min);
 
 const DEFAULT_BIO = "No bio yet — tap edit to introduce yourself!";
 
@@ -38,14 +40,13 @@ export default function ProfilePage({ onBack, loginStreak, reviewsTotal, reviews
   // each of those keystrokes re-flattened and re-scanned every word in every
   // cluster. Cheap against today's placeholder data; the memo is what stops it
   // growing into per-keystroke lag once real vocabulary data lands.
-  const { wordsMastered, clustersMastered, level, avgClusterPct } = useMemo(() => {
+  const { wordsMastered, clustersMastered, level } = useMemo(() => {
     const allWords = CLUSTERS.flatMap((c) => c.words);
-    const avg = Math.round(CLUSTERS.reduce((sum, c) => sum + c.pct, 0) / CLUSTERS.length);
+    const sunsetWords = allWords.filter((w) => tierForPct(w.pct) === "sunset").length;
     return {
-      wordsMastered: allWords.filter((w) => tierForPct(w.pct) === "sunset").length,
+      wordsMastered: sunsetWords,
       clustersMastered: CLUSTERS.filter((c) => tierForPct(c.pct) === "sunset").length,
-      level: levelForPct(avg),
-      avgClusterPct: avg,
+      level: levelForSunsetCount(sunsetWords),
     };
   }, []);
 
@@ -103,7 +104,7 @@ export default function ProfilePage({ onBack, loginStreak, reviewsTotal, reviews
                 <span
                   className="inline-flex items-center gap-1.5 rounded-full bg-white/70 dark:bg-white/10 px-3 py-1 text-[13px] font-extrabold text-[#5B3FA0] dark:text-[#C9B8EC]"
                   style={nunito}
-                  title={`Provisional level, based on ${avgClusterPct}% average cluster progress`}
+                  title={`${wordsMastered} word${wordsMastered === 1 ? "" : "s"} at Sunset mastery`}
                 >
                   <span aria-hidden="true">{level.icon}</span> {level.label}
                 </span>
