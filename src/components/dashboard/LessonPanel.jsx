@@ -29,9 +29,10 @@ function tier(pct) {
 /**
  * Left panel — Lessons.
  * data: { remaining, clusters: [{id, icon, name, pct}], upcomingWords: [{id, thai, en, dot}] }
- * Handlers navigate to future tabs (Word Clusters / Index) — placeholders for now.
+ * Only the first 3 upcomingWords are shown — the queue is always that short.
+ * onOpenWord navigates to a future word Index tab — a placeholder for now.
  */
-export default function LessonPanel({ data, onContinue, onSeeAllClusters, onOpenCluster, onOpenIndex, onOpenWord }) {
+export default function LessonPanel({ data, onContinue, onSeeAllClusters, onOpenCluster, onOpenWord }) {
   return (
     <section data-tour="lessons" className="relative flex-1 min-w-0 flex flex-col rounded-[20px] overflow-hidden">
 
@@ -171,12 +172,8 @@ export default function LessonPanel({ data, onContinue, onSeeAllClusters, onOpen
           </h3>
           <div aria-hidden="true" className="h-2 w-40 rounded-full bg-white/70 dark:bg-white/10 mb-4" />
 
-          {/*
-            Shows a fixed preview of the next 3 upcoming words — no scrolling.
-            The arrow always routes to the full word index page (built later),
-            so it's not tied to however many words happen to be in the queue.
-          */}
-          <div className="flex-1 flex items-center gap-5 min-w-0">
+          {/* The queue is always the next 3 words — no scrolling, no overflow. */}
+          <div className="flex-1 flex items-center min-w-0">
             <div className="flex-1 flex gap-4 min-w-0">
               {data.upcomingWords.slice(0, 3).map((w, i) => (
                 <button
@@ -185,7 +182,7 @@ export default function LessonPanel({ data, onContinue, onSeeAllClusters, onOpen
                   title={`Open “${w.en}” in the index`}
                   className={`
                     flex-1 min-w-0 flex flex-col justify-center gap-0.5 border-none cursor-pointer
-                    rounded-2xl bg-white dark:bg-[#0F1E35] pl-4 pr-5 py-2
+                    rounded-2xl bg-white dark:bg-[#0F1E35] px-4 py-2
                     shadow-[0_3px_12px_rgba(0,0,0,0.07)]
                     transition-transform transition-shadow duration-200
                     hover:-translate-y-1 hover:shadow-[0_10px_24px_rgba(0,0,0,0.12)]
@@ -197,8 +194,11 @@ export default function LessonPanel({ data, onContinue, onSeeAllClusters, onOpen
                     animationDelay: `${0.1 + i * 0.09}s`,
                   }}
                 >
+                  {/* The Thai word never truncates — it's the point of the card, and it's
+                      always short. Only the English gloss gives way when space is tight,
+                      so a 1px overflow can't ellipsize both halves at once. */}
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <span className="rounded-full bg-[#EDEFF2] dark:bg-white/10 px-4 py-1.5 text-[16px] font-bold text-[#2D3748] dark:text-[#E8F0F8] truncate min-w-0" style={quicksand}>
+                    <span className="shrink-0 rounded-full bg-[#EDEFF2] dark:bg-white/10 px-3.5 py-1.5 text-[16px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
                       {w.thai}
                     </span>
                     <span className="truncate min-w-0 text-[14.5px] text-[#5A6A50] dark:text-[#A8BCA0]" style={quicksand}>
@@ -208,9 +208,6 @@ export default function LessonPanel({ data, onContinue, onSeeAllClusters, onOpen
                 </button>
               ))}
             </div>
-
-            {/* → full word index page (built later) */}
-            <ChevronButton onClick={onOpenIndex} ariaLabel="Open full word index" size="lg" />
           </div>
         </div>
     </section>
@@ -219,18 +216,17 @@ export default function LessonPanel({ data, onContinue, onSeeAllClusters, onOpen
 
 /* Plain "›" nav arrow — shared by the cluster rows and the upcoming-words index link
    so both stay visually identical and get the same hover/focus behavior for free. */
-function ChevronButton({ onClick, ariaLabel, size = "sm", className = "" }) {
-  const sizing = size === "lg" ? "w-14 h-full min-h-19 text-[30px]" : "text-[26px]";
+function ChevronButton({ onClick, ariaLabel, className = "" }) {
   return (
     <button
       onClick={onClick}
       aria-label={ariaLabel}
       className={`
         flex items-center justify-center shrink-0 bg-transparent border-none cursor-pointer
-        leading-none font-black text-[#5A6A50] dark:text-[#8FA888]
+        leading-none font-black text-[26px] text-[#5A6A50] dark:text-[#8FA888]
         transition-all duration-200
         hover:text-[#3E7A2E] dark:hover:text-[#A8E06C]
-        ${FOCUS_RING} ${sizing} ${className}
+        ${FOCUS_RING} ${className}
       `}
     >
       ›

@@ -220,7 +220,6 @@ export default function Dashboard() {
                 onContinue={startLessons}
                 onSeeAllClusters={goToClustersTab}
                 onOpenCluster={goToCluster}
-                onOpenIndex={goToIndexTab}
                 onOpenWord={goToWord}
               />
             </div>
