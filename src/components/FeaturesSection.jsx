@@ -51,14 +51,6 @@ export default function FeaturesSection() {
         </defs>
         <rect width="100%" height="100%" fill="url(#feat-pattern)"/>
       </svg>
-      <svg style={{ position:"absolute", bottom:-20, left:-40, width:340, opacity:theme==="dark"?0.07:0.04, pointerEvents:"none" }} viewBox="0 0 200 160" aria-hidden="true">
-        <ellipse cx="110" cy="90" rx="70" ry="48" fill="currentColor"/>
-        <ellipse cx="55" cy="75" rx="38" ry="36" fill="currentColor"/>
-        <rect x="55" y="105" width="20" height="40" rx="8" fill="currentColor"/>
-        <rect x="85" y="105" width="20" height="40" rx="8" fill="currentColor"/>
-        <rect x="115" y="105" width="20" height="40" rx="8" fill="currentColor"/>
-      </svg>
-
       <div style={{ maxWidth:1100, margin:"0 auto", position:"relative", zIndex:5 }}>
         <div ref={titleRef} style={{ textAlign:"center", marginBottom:"clamp(36px,6vh,64px)", transition:"opacity 0.8s,transform 0.8s", opacity:titleVisible?1:0, transform:titleVisible?"translateY(0)":"translateY(20px)" }}>
           <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:13, fontWeight:700, color:"#7BC74D", letterSpacing:"0.2em", marginBottom:8 }}>ทำไมต้อง MooMaMaew</div>
