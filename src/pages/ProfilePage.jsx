@@ -2,8 +2,8 @@ import { useState, useMemo } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import MilestoneTile from "../components/dashboard/MilestoneTile.jsx";
-import { CLUSTERS } from "../data/clusters.js";
 import { TIERS, tierForPct } from "../utils/masteryTier.js";
+import { useClusters } from "../api/clusters.js";
 import { SunsetIcon } from "./DictionaryPage.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
@@ -28,27 +28,20 @@ const DEFAULT_BIO = "No bio yet — tap edit to introduce yourself!";
  * reviewsTotal: { count, periodLabel, percentile }
  * reviewsAccuracy: { week, month, year, allTime }
  * milestones: { completedCount, totalCount, items: [{id, icon, title, subtitle, current, target}] }
+ * wordsByTier: { novice, modest, refined, sunset } — word counts
  */
-export default function ProfilePage({ onBack, loginStreak, reviewsTotal, reviewsAccuracy, milestones }) {
+export default function ProfilePage({ onBack, loginStreak, reviewsTotal, reviewsAccuracy, milestones, wordsByTier }) {
   const { user } = useAuth();
   const [bio, setBio] = useState(""); // empty = no bio yet; DEFAULT_BIO is a display-only fallback
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(bio);
 
-  // Derived from CLUSTERS, which never changes at runtime — but this component
-  // re-renders on every keystroke while editing the bio, and without useMemo
-  // each of those keystrokes re-flattened and re-scanned every word in every
-  // cluster. Cheap against today's placeholder data; the memo is what stops it
-  // growing into per-keystroke lag once real vocabulary data lands.
-  const { wordsMastered, clustersMastered, level } = useMemo(() => {
-    const allWords = CLUSTERS.flatMap((c) => c.words);
-    const sunsetWords = allWords.filter((w) => tierForPct(w.pct) === "sunset").length;
-    return {
-      wordsMastered: sunsetWords,
-      clustersMastered: CLUSTERS.filter((c) => tierForPct(c.pct) === "sunset").length,
-      level: levelForSunsetCount(sunsetWords),
-    };
-  }, []);
+  // Sunset-tier word count comes from GET /api/dashboard; clusters from GET /api/clusters.
+  const { data: clusters } = useClusters();
+  const allClusters = clusters ?? [];
+  const wordsMastered = wordsByTier.sunset;
+  const clustersMastered = allClusters.filter((c) => c.wordCount > 0 && c.pct === 100).length;
+  const level = levelForSunsetCount(wordsMastered);
 
   const earnedAchievements = useMemo(
     () => milestones.items.filter((m) => m.current >= m.target),
@@ -169,7 +162,7 @@ export default function ProfilePage({ onBack, loginStreak, reviewsTotal, reviews
         {/* ── stats grid ── */}
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-9">
           <StatTile icon="📚" label="Words Mastered" value={wordsMastered} accent="#4E9A46" />
-          <StatTile icon="🧩" label="Clusters Mastered" value={`${clustersMastered}/${CLUSTERS.length}`} accent="#7E57C2" />
+          <StatTile icon="🧩" label="Clusters Mastered" value={clusters ? `${clustersMastered}/${allClusters.length}` : "…"} accent="#7E57C2" />
           <StatTile icon="🔥" label="Current Streak" value={`${loginStreak.days}d`} accent="#E2941E" />
           <StatTile icon="🏆" label="Best Streak" value={`${loginStreak.bestStreak}d`} accent="#C43E2E" />
           <StatTile icon="✅" label="Total Reviews" value={reviewsTotal.count.toLocaleString()} accent="#2F9BBB" />
@@ -207,7 +200,7 @@ export default function ProfilePage({ onBack, loginStreak, reviewsTotal, reviews
             Cluster Mastery
           </h2>
           <div className="flex flex-col gap-2.5">
-            {CLUSTERS.map((cluster) => (
+            {allClusters.map((cluster) => (
               <ClusterMasteryRow key={cluster.id} cluster={cluster} />
             ))}
           </div>

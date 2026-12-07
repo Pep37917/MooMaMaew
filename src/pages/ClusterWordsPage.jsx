@@ -1,7 +1,8 @@
 import { useNavigate, useParams } from "react-router-dom";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
-import { CLUSTERS } from "../data/clusters.js";
-import { DICTIONARY, SunsetIcon } from "./DictionaryPage.jsx";
+import { useClusters } from "../api/clusters.js";
+import LoadState from "../components/LoadState.jsx";
+import { SunsetIcon } from "./DictionaryPage.jsx";
 import { TIERS, tierForPct } from "../utils/masteryTier.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
@@ -15,14 +16,19 @@ function TierIcon({ tier, emojiSize, svgSize }) {
   return null;
 }
 
-// Clusters you can't open from the orb field (no unlock yet) are skipped when paging
-// with the arrows too — there's nothing meaningful to show for them.
-const openClusters = CLUSTERS.filter((c) => c.pct > 0);
+export default function ClusterWordsPage(props) {
+  const { data: clusters, error, reload } = useClusters();
+  if (!clusters) return <LoadState error={error} onRetry={reload} onBack={props.onBack} label="Loading cluster…" />;
+  return <ClusterWords {...props} clusters={clusters} />;
+}
 
-export default function ClusterWordsPage({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
+function ClusterWords({ clusters, onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`) }) {
   const { clusterId: currentId } = useParams();
   const navigate = useNavigate();
-  const cluster = CLUSTERS.find((c) => c.id === currentId);
+  const cluster = clusters.find((c) => c.id === currentId);
+  // Clusters you can't open from the orb field (no unlock yet) are skipped when paging
+  // with the arrows too — there's nothing meaningful to show for them.
+  const openClusters = clusters.filter((c) => !c.locked);
 
   if (!cluster) {
     return (
@@ -173,7 +179,7 @@ export default function ClusterWordsPage({ onBack, onOpenWord = (id) => console.
 function WordBox({ word, onOpenWord }) {
   const tierKey = tierForPct(word.pct);
   const tier = TIERS[tierKey];
-  const dictValid = !!DICTIONARY[word.id];
+  const dictValid = true; // every word the API lists is a published dictionary entry
 
   return (
     <button

@@ -2,21 +2,43 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useUndo } from "../context/UndoContext.jsx";
 import { TONES, TONE_BY_ID, shuffle } from "../utils/tones.js";
-import { wordsByIds, acceptedMeanings, tagLabels } from "../data/words.js";
-import DictionaryPage, { DICTIONARY } from "./DictionaryPage.jsx";
+import { acceptedMeanings, tagLabels } from "../data/words.js";
+import { api, submissionId } from "../api/client.js";
+import { useApi } from "../api/hooks.js";
+import {
+  addSynonym, hasEntry, removeSynonym, saveNote as saveNoteApi, listDictionaries, setMyDictionaries, patchWord, toWord,
+} from "../api/words.js";
+import LoadState from "../components/LoadState.jsx";
+import DictionaryPage from "./DictionaryPage.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
-// ── today's review queue (placeholder — replace with an API fetch) ──
-// e.g. useEffect(() => { fetch("/api/reviews/next").then(r => r.json()).then(setIds) }, [])
-// Full word data lives in src/data/words.js; a review queue is just a list of ids.
-const WORDS = wordsByIds(["tuyen", "maa"]);
+// Today's review queue: every word due now (GET /api/reviews/next).
 
 const normalize = (s) => s.trim().toLowerCase().replace(/[.!?]+$/, "");
 
-export default function ReviewSession({ onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`), onReviewedOne = () => {} }) {
+export default function ReviewSession(props) {
+  const { data, error, reload } = useApi(() => api.get("/reviews/next").then((r) => r.words.map(toWord)), []);
+  if (!data) return <LoadState error={error} onRetry={reload} onBack={props.onBack} label="Loading your reviews…" />;
+  if (data.length === 0) return <NothingDue onBack={props.onBack} />;
+  return <Session {...props} words={data} />;
+}
+
+function NothingDue({ onBack }) {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center bg-white dark:bg-[#0A1424]" style={quicksand}>
+      <span className="text-[48px]" aria-hidden="true">🌅</span>
+      <p className="m-0 text-[22px] font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>No reviews due</p>
+      <p className="m-0 text-[15px] text-[#7A8696] dark:text-[#8AA6C4]">Learn a few new words, or come back later when some are due.</p>
+      <button onClick={onBack} className="rounded-full bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-6 py-2.5 text-[14px] font-bold border-none cursor-pointer" style={nunito}>Back</button>
+    </div>
+  );
+}
+
+function Session({ words: WORDS, onBack, onOpenWord = (id) => console.log(`→ dictionary: ${id}`), onReviewedOne = () => {} }) {
   const { user } = useAuth();
+  const [syncError, setSyncError] = useState(null);
   const [dictId, setDictId] = useState(null);
 
   // Queue, not an index: a word the user misses goes to the *back* instead of being
@@ -37,7 +59,14 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
   // Undoing a submission un-records it too, so the resubmitted answer is the one scored.
   const forgetAnswer = () => setResults(({ [word.id]: _dropped, ...rest }) => rest);
 
-  const advance = (wasCorrect) => {
+  // The answer goes to the server only when the learner moves on, i.e. after the
+  // undo window — the server re-grades it and, for the first answer while the word
+  // is due, moves its review schedule. A requeued attempt is logged but not counted.
+  const advance = (wasCorrect, answer) => {
+    api.post("/answers", { submissionId: submissionId(), word: word.id, kind: "meaning", ...answer }).then(
+      (r) => { patchWord(word.id, { pct: r.pct }); },
+      (err) => { if (err.code !== "duplicate_submission") setSyncError(`Couldn't save your answer for “${word.thai}”: ${err.message}`); },
+    );
     setAttempts((a) => ({ ...a, [word.id]: (a[word.id] ?? 0) + 1 }));
     setQueue((q) => (wasCorrect ? q.slice(1) : [...q.slice(1), word]));
   };
@@ -73,6 +102,13 @@ export default function ReviewSession({ onBack, onOpenWord = (id) => console.log
           {user?.name?.[0]?.toUpperCase() || "U"}
         </div>
       </header>
+
+      {syncError && (
+        <div role="alert" className="relative z-10 mx-auto mb-4 max-w-[640px] rounded-xl bg-[#FFF5F5] dark:bg-[#2A1512] border border-[#FED7D7] dark:border-[#6A2A28] px-4 py-2.5 text-[13px] font-semibold text-[#C53030] dark:text-[#FC8181] flex items-center justify-between gap-3">
+          <span>{syncError}</span>
+          <button onClick={() => setSyncError(null)} className="bg-transparent border-none cursor-pointer text-inherit font-black" aria-label="Dismiss">×</button>
+        </div>
+      )}
 
       {/* Per-word mastery chips. A word's queue position is no longer monotonic, so
           this shows state-per-word rather than "how far along" — green = answered
@@ -177,7 +213,7 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnsw
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "Enter") {
         e.preventDefault();
-        checked ? onNext(correct) : submit(e);
+        checked ? onNext(correct, { meaning: value, tone }) : submit(e);
         return;
       }
       if (checked || document.activeElement?.tagName === "INPUT") return;
@@ -191,7 +227,7 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnsw
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [checked, options, correct, onNext, submit]);
+  }, [checked, options, correct, onNext, submit, value, tone]);
 
   return (
     <>
@@ -328,7 +364,7 @@ function ReviewCard({ word, onOpenWord, onOpenComposition, isLastInQueue, onAnsw
         {checked && (
           <div className="flex justify-center mt-12" style={{ animation: "mmm-rise 0.5s 0.25s ease both" }}>
             <button
-              onClick={() => onNext(correct)}
+              onClick={() => onNext(correct, { meaning: value, tone })}
               className="inline-flex items-center gap-2 rounded-full border-none cursor-pointer bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-8 py-3.5 text-[15px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 hover:-translate-y-0.5"
               style={nunito}
             >
@@ -408,10 +444,16 @@ function MeaningColumn({ word, onOpenWord }) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
 
+  // Optimistic, rolled back if the server refuses.
+  const saveSyns = (optimistic, request) => {
+    const before = userSyns;
+    setUserSyns(optimistic);
+    request.then(setUserSyns, () => setUserSyns(before));
+  };
   const addSyn = (e) => {
     e.preventDefault();
     const v = draft.trim();
-    if (v) setUserSyns((s) => [...s, v]);
+    if (v && !userSyns.includes(v)) saveSyns([...userSyns, v], addSynonym(word.id, v));
     setDraft("");
     setAdding(false);
   };
@@ -466,7 +508,7 @@ function MeaningColumn({ word, onOpenWord }) {
               <span key={s} className="group inline-flex items-center gap-1.5 rounded-full bg-[#EDEFF2] dark:bg-white/10 pl-3 pr-2 py-1 text-[14px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
                 {s}
                 <button
-                  onClick={() => setUserSyns((arr) => arr.filter((x) => x !== s))}
+                  onClick={() => saveSyns(userSyns.filter((x) => x !== s), removeSynonym(word.id, s))}
                   aria-label={`Remove ${s}`}
                   className="flex items-center justify-center w-4 h-4 rounded-full bg-black/10 dark:bg-white/20 text-[#5A6A70] dark:text-[#C4D2E0] border-none cursor-pointer hover:bg-[#D9534F] hover:text-white transition-colors text-[11px] leading-none"
                 >
@@ -519,25 +561,49 @@ function Row({ label, children }) {
 }
 
 /* ─────────────────────────── right column ─────────────────────────── */
-function SideColumn({ word, onOpenWord, onOpenComposition }) {
+function SideColumn({ word, onOpenComposition }) {
+  // The learner's dictionaries apply to every word (PUT /me/dictionaries), so
+  // adding one here adds it everywhere. The catalogue comes from GET /dictionaries.
   const [dicts, setDicts] = useState(word.dictionaries);
   const [managing, setManaging] = useState(false);
-  const [newDict, setNewDict] = useState("");
+  const [catalogue, setCatalogue] = useState(null);
+  useEffect(() => {
+    if (managing && !catalogue) listDictionaries().then(setCatalogue, () => setCatalogue([]));
+  }, [managing, catalogue]);
+  const available = (catalogue ?? []).filter((c) => !dicts.some((d) => d.id === c.id));
 
   const [note, setNote] = useState(word.note);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState(word.note || "");
+  const [sideError, setSideError] = useState("");
 
-  const addDict = (e) => {
-    e.preventDefault();
-    const v = newDict.trim();
-    if (v) setDicts((d) => [...d, { id: `d${Date.now()}`, name: v, kind: "generic" }]);
-    setNewDict("");
+  const saveDicts = (next) => {
+    const before = dicts;
+    setDicts(next);
+    setSideError("");
+    setMyDictionaries(next.map((d) => d.id)).then(
+      (mine) => {
+        // keep each chip's ready-made URL for this word
+        const withUrls = mine.map((m) => ({ ...m, url: m.urlTemplate.replace("{thai}", encodeURIComponent(word.thai)) }));
+        setDicts(withUrls);
+        patchWord(word.id, { dictionaries: withUrls });
+      },
+      (err) => { setDicts(before); setSideError(err.message); },
+    );
+  };
+
+  const addDict = (id) => {
+    const pick = available.find((c) => c.id === id);
+    if (pick) saveDicts([...dicts, pick]);
   };
 
   const saveNote = () => {
-    setNote(noteDraft.trim() || null);
+    const before = note;
+    const text = noteDraft.trim();
+    setNote(text || null);
     setEditingNote(false);
+    setSideError("");
+    saveNoteApi(word.id, text).then(setNote, (err) => { setNote(before); setSideError(err.message); });
   };
 
   return (
@@ -559,7 +625,7 @@ function SideColumn({ word, onOpenWord, onOpenComposition }) {
           {dicts.map((d) => (
             <span key={d.id} className="relative group">
               <button
-                onClick={() => onOpenWord(d.id)}
+                onClick={() => d.url && window.open(d.url, "_blank", "noopener,noreferrer")}
                 disabled={managing}
                 className="flex items-center gap-2 rounded-xl bg-[#F0F3F6] dark:bg-[#0F1E35] px-3.5 py-2.5 border border-[#E2E8F0] dark:border-[#243A56] cursor-pointer hover:border-[#7BC74D] transition-colors disabled:cursor-default"
               >
@@ -568,7 +634,7 @@ function SideColumn({ word, onOpenWord, onOpenComposition }) {
               </button>
               {managing && (
                 <button
-                  onClick={() => setDicts((arr) => arr.filter((x) => x.id !== d.id))}
+                  onClick={() => saveDicts(dicts.filter((x) => x.id !== d.id))}
                   aria-label={`Remove ${d.name}`}
                   className="absolute -top-2 -right-2 flex items-center justify-center w-5 h-5 rounded-full bg-[#D9534F] text-white border-2 border-white dark:border-[#0A1424] cursor-pointer text-[11px] leading-none"
                 >
@@ -579,16 +645,19 @@ function SideColumn({ word, onOpenWord, onOpenComposition }) {
           ))}
 
           {managing ? (
-            <form onSubmit={addDict} className="inline-flex">
-              <input
-                autoFocus
-                value={newDict}
-                onChange={(e) => setNewDict(e.target.value)}
-                placeholder="Add dictionary…"
-                className="w-36 rounded-xl bg-white dark:bg-[#0F1E35] border border-dashed border-[#B9C4D2] dark:border-[#3A5A7A] outline-none px-3 py-2.5 text-[13px] text-[#2D3748] dark:text-[#E8F0F8]"
-                style={quicksand}
-              />
-            </form>
+            available.length > 0 && (
+            <select
+              autoFocus
+              value=""
+              onChange={(e) => addDict(e.target.value)}
+              aria-label="Add dictionary"
+              className="w-40 rounded-xl bg-white dark:bg-[#0F1E35] border border-dashed border-[#B9C4D2] dark:border-[#3A5A7A] outline-none px-3 py-2.5 text-[13px] text-[#2D3748] dark:text-[#E8F0F8]"
+              style={quicksand}
+            >
+              <option value="">Add dictionary…</option>
+              {available.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            )
           ) : (
             <button
               onClick={() => setManaging(true)}
@@ -600,6 +669,8 @@ function SideColumn({ word, onOpenWord, onOpenComposition }) {
           )}
         </div>
       </div>
+
+      {sideError && <p role="alert" className="m-0 -mt-4 text-[13px] font-semibold text-[#C53030] dark:text-[#FC8181]">{sideError}</p>}
 
       {/* note */}
       <div>
@@ -645,7 +716,7 @@ function SideColumn({ word, onOpenWord, onOpenComposition }) {
           <div className="flex flex-wrap gap-3">
             {word.compositions.map((c) => {
               // Only parts with a dictionary entry are "valid" and open the dictionary subpage.
-              const valid = !!DICTIONARY[c.id];
+              const valid = hasEntry(c.id);
               return (
                 <button
                   key={c.id}

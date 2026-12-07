@@ -49,12 +49,15 @@ export default function ReviewsTotalCard({ data }) {
           </div>
         </div>
 
+        {/* percentile is null until the backend defines how it's ranked */}
+        {data.percentile != null && (
         <div className="mt-5 flex items-center gap-3 rounded-2xl bg-[#F7D4CC] dark:bg-[#2E1A15] px-4 py-3">
           <span className="text-[20px] shrink-0" aria-hidden="true">🏆</span>
           <p className="m-0 text-[14px] font-bold text-[#5A2015] dark:text-[#F5DCD6]" style={quicksand}>
             You are in the <span className="font-black text-[#C43E2E] dark:text-[#F09384]">top {data.percentile}%</span> of learners this year
           </p>
         </div>
+        )}
       </div>
     </section>
   );

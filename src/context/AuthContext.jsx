@@ -1,37 +1,77 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { api, setSessionExpiredHandler, tokens } from "../api/client.js";
 
 const AuthContext = createContext(null);
+const USER_KEY = "mmm_user"; // display info only (name/email/role) — never a password or token
+
+const readUser = () => {
+  try { return tokens.get() ? JSON.parse(localStorage.getItem(USER_KEY)) : null; } catch { return null; }
+};
+const writeUser = (u) => {
+  try { u ? localStorage.setItem(USER_KEY, JSON.stringify(u)) : localStorage.removeItem(USER_KEY); } catch { /* private mode */ }
+};
+
+// The prototype kept accounts (with plain-text passwords) in localStorage under
+// mmm_acct_<email>. Wipe any left in this browser.
+function purgeLegacyAccounts() {
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith("mmm_acct_")).forEach((k) => localStorage.removeItem(k));
+  } catch { /* private mode */ }
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("mmm_user")); }
-    catch { return null; }
-  });
-  const [modal, setModal] = useState({ open: false, view: "signin" });
+  // Optimistic: show the last signed-in user immediately, then confirm with /auth/me.
+  const [user, setUser] = useState(readUser);
+  const [modal, setModal] = useState({ open: false, view: "signin", expired: false });
 
-  const openModal  = (view = "signin") => setModal({ open: true, view });
-  const closeModal = () => setModal(m => ({ ...m, open: false }));
-
-  const signIn = (email, password) => {
-    const stored = JSON.parse(localStorage.getItem(`mmm_acct_${email}`) || "null");
-    if (!stored || stored.password !== password) throw new Error("Invalid email or password");
-    const u = { name: stored.name, email };
+  const applySession = useCallback((pair) => {
+    tokens.set(pair);
+    const u = { name: pair.user.name, email: pair.user.email, role: pair.user.role };
+    writeUser(u);
     setUser(u);
-    localStorage.setItem("mmm_user", JSON.stringify(u));
+  }, []);
+
+  const clearSession = useCallback(() => {
+    tokens.clear();
+    writeUser(null);
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    purgeLegacyAccounts();
+    // A session that can't be refreshed: keep the page where it is and ask the
+    // learner to sign in again, so a review in progress isn't thrown away (doc 2.2).
+    setSessionExpiredHandler(() => setModal({ open: true, view: "signin", expired: true }));
+    if (tokens.get()) {
+      api.get("/auth/me").then(
+        (u) => { writeUser(u); setUser({ name: u.name, email: u.email, role: u.role }); },
+        (err) => { if (err.status === 401) clearSession(); },
+      );
+    }
+  }, [clearSession]);
+
+  const openModal = (view = "signin") => setModal({ open: true, view, expired: false });
+  const closeModal = () => {
+    // Dismissing the "session expired" prompt without signing in ends the session.
+    if (modal.expired && !tokens.get()) clearSession();
+    setModal((m) => ({ ...m, open: false, expired: false }));
   };
 
-  const signUp = (name, email, password) => {
-    if (localStorage.getItem(`mmm_acct_${email}`)) throw new Error("Email already in use");
-    localStorage.setItem(`mmm_acct_${email}`, JSON.stringify({ name, email, password }));
-    const u = { name, email };
-    setUser(u);
-    localStorage.setItem("mmm_user", JSON.stringify(u));
-    localStorage.setItem("mmm_tour_pending", "1");
+  const signIn = async (email, password) => {
+    const pair = await api.public.post("/auth/login", { email, password });
+    applySession(pair);
+  };
+
+  const signUp = async (name, email, password) => {
+    const pair = await api.public.post("/auth/signup", { name, email, password });
+    applySession(pair);
+    try { localStorage.setItem("mmm_tour_pending", "1"); } catch { /* private mode */ }
   };
 
   const signOut = () => {
-    setUser(null);
-    localStorage.removeItem("mmm_user");
+    const refresh = tokens.get()?.refresh;
+    if (refresh) api.public.post("/auth/logout", { refresh }).catch(() => {});
+    clearSession();
   };
 
   return (

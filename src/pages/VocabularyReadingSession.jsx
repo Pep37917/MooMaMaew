@@ -1,24 +1,42 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import BatchReview from "../components/reading/BatchReview.jsx";
-import { wordsByIds } from "../data/words.js";
+import LoadState from "../components/LoadState.jsx";
+import { api } from "../api/client.js";
+import { useApi } from "../api/hooks.js";
+import { toWord } from "../api/words.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
-// ── today's lesson queue (placeholder — replace with an API fetch) ──
-// e.g. useEffect(() => { fetch("/api/lessons/next").then(r => r.json()).then(setIds) }, [])
-// Full word data lives in src/data/words.js; a lesson is just an ordered list of ids.
 // Each word is read through 3 subpages: word+alternatives, translation+explanation, examples.
-const WORDS = wordsByIds(["mai", "muu", "nam", "kin", "paa"]);
-
 const SLIDES_PER_WORD = 3;
-const TOTAL_STEPS = WORDS.length * SLIDES_PER_WORD;
-// After every batch of this many read words, a review quiz fires before continuing.
-const BATCH_SIZE = 5;
 
-export default function VocabularyReadingSession({ onBack, onFinish = (ids) => console.log("→ transfer to daily reviews:", ids) }) {
+// Today's lesson: the next words this learner hasn't met (GET /api/lessons/next).
+export default function VocabularyReadingSession(props) {
+  const { data, error, reload } = useApi(() => api.get("/lessons/next").then((r) => ({ ...r, words: r.words.map(toWord) })), []);
+  if (!data) return <LoadState error={error} onRetry={reload} onBack={props.onBack} label="Preparing your lesson…" />;
+  if (data.words.length === 0) {
+    return <AllCaughtUp onBack={props.onBack} />;
+  }
+  return <Reading {...props} words={data.words} batchSize={data.batchSize} />;
+}
+
+function AllCaughtUp({ onBack }) {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center bg-white dark:bg-[#0A1424]" style={quicksand}>
+      <span className="text-[48px]" aria-hidden="true">🌿</span>
+      <p className="m-0 text-[22px] font-black text-[#2D3748] dark:text-[#E8F0F8]" style={nunito}>No new words right now</p>
+      <p className="m-0 text-[15px] text-[#7A8696] dark:text-[#8AA6C4]">You've met every word available. Keep your reviews going!</p>
+      <button onClick={onBack} className="rounded-full bg-[#1A202C] dark:bg-white text-white dark:text-[#1A202C] px-6 py-2.5 text-[14px] font-bold border-none cursor-pointer" style={nunito}>Back</button>
+    </div>
+  );
+}
+
+function Reading({ words: WORDS, batchSize: BATCH_SIZE, onBack, onFinish = () => {} }) {
+  const TOTAL_STEPS = WORDS.length * SLIDES_PER_WORD;
   const { user } = useAuth();
+  const [saveError, setSaveError] = useState(null);
   const [step, setStep] = useState(0);
   const [phase, setPhase] = useState("reading"); // "reading" | "review"
 
@@ -42,16 +60,22 @@ export default function VocabularyReadingSession({ onBack, onFinish = (ids) => c
 
   // Called when a batch review finishes — resume reading at the next batch, or wrap up
   // the whole session if there are no more words.
+  // Each finished batch is saved at once (POST /lessons/complete), so leaving midway
+  // keeps the words already read — they move into the learner's review queue.
   const finishBatchReview = useCallback(() => {
     const nextStep = (batchLastWord + 1) * SLIDES_PER_WORD;
-    if (nextStep >= TOTAL_STEPS) {
-      onFinish(WORDS.map((w) => w.id));
-      onBack();
-    } else {
-      setStep(nextStep);
-      setPhase("reading");
-    }
-  }, [batchLastWord, onFinish, onBack]);
+    const ids = batchWords.map((w) => w.id);
+    setSaveError(null);
+    api.post("/lessons/complete", { words: ids }).then(() => {
+      if (nextStep >= TOTAL_STEPS) {
+        onFinish(WORDS.map((w) => w.id));
+        onBack();
+      } else {
+        setStep(nextStep);
+        setPhase("reading");
+      }
+    }, setSaveError);
+  }, [batchLastWord, batchWords, TOTAL_STEPS, WORDS, onFinish, onBack]);
 
   // ‹/› arrow keys mirror the on-screen chevrons — skipped whenever a text field has
   // focus, same guard as the global Cmd+Z listener in UndoContext.jsx. Only active while
@@ -68,6 +92,10 @@ export default function VocabularyReadingSession({ onBack, onFinish = (ids) => c
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [phase, goPrev, goNext]);
+
+  if (saveError) {
+    return <LoadState error={saveError} onRetry={finishBatchReview} onBack={onBack} />;
+  }
 
   if (phase === "review") {
     return <BatchReview words={batchWords} onDone={finishBatchReview} onBack={onBack} />;

@@ -1,14 +1,14 @@
 import { useState } from "react";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
 import ClusterOrb from "../components/clusters/ClusterOrb.jsx";
-import { CLUSTERS } from "../data/clusters.js";
+import { useClusters } from "../api/clusters.js";
+import LoadState from "../components/LoadState.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
 const SELECTED_SIZE = 46;    // % of the field's height, below `lg`
 const SELECTED_SIZE_LG = 78; // % of the field's height, at `lg`+
-const STARTING_SLOTS = Object.fromEntries(CLUSTERS.map(c => [c.id, { pos: c.pos, posLg: c.posLg }]));
 
 /**
  * Clusters overview — a scatter field of word-cluster orbs.
@@ -17,11 +17,19 @@ const STARTING_SLOTS = Object.fromEntries(CLUSTERS.map(c => [c.id, { pos: c.pos,
  * it's never left stranded behind the newly-selected one.
  * onOpenCluster(id) — routes to the cluster's word-list page (ClusterWordsPage.jsx).
  */
-export default function ClustersPage({ onBack, initialSelectedId = "work", onOpenCluster = (id) => console.log(`→ Open cluster: ${id}`) }) {
-  const [selectedId, setSelectedId] = useState(initialSelectedId);
-  const [slots, setSlots] = useState(STARTING_SLOTS);
+export default function ClustersPage(props) {
+  const { data: clusters, error, reload } = useClusters();
+  if (!clusters) return <LoadState error={error} onRetry={reload} onBack={props.onBack} label="Loading clusters…" />;
+  return <ClustersField {...props} clusters={clusters} />;
+}
 
-  const selected = CLUSTERS.find(c => c.id === selectedId);
+function ClustersField({ clusters, onBack, initialSelectedId = "work", onOpenCluster = (id) => console.log(`→ Open cluster: ${id}`) }) {
+  const [selectedId, setSelectedId] = useState(
+    () => clusters.find((c) => c.id === initialSelectedId && !c.locked)?.id ?? null,
+  );
+  const [slots, setSlots] = useState(() => Object.fromEntries(clusters.map(c => [c.id, { pos: c.pos, posLg: c.posLg }])));
+
+  const selected = clusters.find(c => c.id === selectedId);
 
   const handleSelect = (id) => {
     if (id === selectedId) {
@@ -84,7 +92,7 @@ export default function ClustersPage({ onBack, initialSelectedId = "work", onOpe
               className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-black/[0.06] dark:border-white/[0.08] aspect-square h-[46%] lg:h-[78%]"
             />
 
-            {CLUSTERS.map(cluster => (
+            {clusters.map(cluster => (
               <ClusterOrb
                 key={cluster.id}
                 cluster={cluster}

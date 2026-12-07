@@ -18,7 +18,7 @@ export default function ClusterOrb({
   cluster, pos, posLg, size: restSize, sizeLg: restSizeLg,
   isSelected, selectedSize, selectedSizeLg, onSelect,
 }) {
-  const locked = cluster.pct === 0;
+  const locked = cluster.locked ?? cluster.pct === 0;
   const complete = cluster.pct === 100;
   const top = isSelected ? "50%" : pos.top;
   const left = isSelected ? "50%" : pos.left;

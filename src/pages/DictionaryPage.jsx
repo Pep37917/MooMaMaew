@@ -2,7 +2,8 @@ import { useId, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useUndo } from "../context/UndoContext.jsx";
 import { TIERS, tierForPct } from "../utils/masteryTier.js";
-import { WORDS } from "../data/words.js";
+import { addSynonym, hasEntry, peekWord, removeSynonym, useWord } from "../api/words.js";
+import LoadState from "../components/LoadState.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -42,9 +43,7 @@ const CLAUSES = [
   { id: "koew", label: "เกอว", alive: true,  letters: ["ว"] },
 ];
 
-// The dictionary reads straight from the shared word bank — see src/data/words.js
-// for the schema. Aliased and re-exported so existing importers keep working.
-export const DICTIONARY = WORDS;
+
 
 export default function DictionaryPage({ entryId, onBack, onBackToDashboard, onOpenWord = (t) => console.log(`→ dictionary: ${t}`) }) {
   const { user } = useAuth();
@@ -54,7 +53,7 @@ export default function DictionaryPage({ entryId, onBack, onBackToDashboard, onO
   // calls the parent's onBack once there's nowhere left to go internally.
   const [currentId, setCurrentId] = useState(entryId);
   const [history, setHistory] = useState([]);
-  const word = DICTIONARY[currentId];
+  const { word, data: fresh, error, reload } = useWord(currentId);
 
   // Only the forward tile-click gets an undo entry — goBack already has its own
   // fallthrough-to-parent behavior, and undoing "went to word X" must always land
@@ -63,7 +62,7 @@ export default function DictionaryPage({ entryId, onBack, onBackToDashboard, onO
     const prevId = currentId;
     const prevHistory = history;
     pushUndo({
-      label: `Back to “${DICTIONARY[prevId]?.thai ?? prevId}”`,
+      label: `Back to “${peekWord(prevId)?.thai ?? prevId}”`,
       undo: () => {
         setCurrentId(prevId);
         setHistory(prevHistory);
@@ -81,6 +80,8 @@ export default function DictionaryPage({ entryId, onBack, onBackToDashboard, onO
     setHistory((h) => h.slice(0, -1));
   };
 
+  if (!word && !error) return <LoadState label="Loading word…" />;
+  if (!word && error?.status !== 404) return <LoadState error={error} onRetry={reload} onBack={goBack} />;
   if (!word) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-white dark:bg-[#0A1424]" style={quicksand}>
@@ -126,7 +127,7 @@ export default function DictionaryPage({ entryId, onBack, onBackToDashboard, onO
 
       <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 pt-8 lg:pt-14 pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16">
-          <MeaningColumn key={word.id} word={word} onOpenWord={onOpenWord} onOpenComposition={goToWord} />
+          <MeaningColumn key={`${word.id}${fresh ? "" : "~cached"}`} word={word} onOpenWord={onOpenWord} onOpenComposition={goToWord} />
           <ClauseColumn word={word} />
         </div>
 
@@ -209,10 +210,19 @@ function MeaningColumn({ word, onOpenWord, onOpenComposition }) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
 
+  // Optimistic: the chip appears at once; the server's list replaces it, or the
+  // change is rolled back if saving fails.
+  const [synError, setSynError] = useState("");
+  const saveSyns = (optimistic, request) => {
+    const before = userSyns;
+    setUserSyns(optimistic);
+    setSynError("");
+    request.then(setUserSyns, (err) => { setUserSyns(before); setSynError(err.message); });
+  };
   const addSyn = (e) => {
     e.preventDefault();
     const v = draft.trim();
-    if (v) setUserSyns((s) => [...s, v]);
+    if (v && !userSyns.includes(v)) saveSyns([...userSyns, v], addSynonym(word.id, v));
     setDraft("");
     setAdding(false);
   };
@@ -295,7 +305,7 @@ function MeaningColumn({ word, onOpenWord, onOpenComposition }) {
                 <span key={s} className="inline-flex items-center gap-1.5 rounded-full bg-[#EDEFF2] dark:bg-white/10 pl-3.5 pr-2 py-1.5 text-[15px] font-bold text-[#2D3748] dark:text-[#E8F0F8]" style={quicksand}>
                   {s}
                   <button
-                    onClick={() => setUserSyns((arr) => arr.filter((x) => x !== s))}
+                    onClick={() => saveSyns(userSyns.filter((x) => x !== s), removeSynonym(word.id, s))}
                     aria-label={`Remove ${s}`}
                     className="flex items-center justify-center w-4.5 h-4.5 rounded-full bg-black/10 dark:bg-white/20 text-[#5A6A70] dark:text-[#C4D2E0] border-none cursor-pointer hover:bg-[#D9534F] hover:text-white transition-colors text-[12px] leading-none"
                   >
@@ -324,6 +334,7 @@ function MeaningColumn({ word, onOpenWord, onOpenComposition }) {
                   + Synonyms
                 </button>
               )}
+              {synError && <span role="alert" className="text-[13px] font-semibold text-[#C53030] dark:text-[#FC8181]">{synError}</span>}
             </div>
           </Row>
         </div>
@@ -359,7 +370,7 @@ function MeaningColumn({ word, onOpenWord, onOpenComposition }) {
             <div className="flex flex-wrap gap-3">
               {word.compositions.map((c, i) => {
                 // Only compositions with their own dictionary entry can be opened.
-                const valid = !!DICTIONARY[c.id];
+                const valid = hasEntry(c.id);
                 const tint = COMPOSITION_TINTS[i % COMPOSITION_TINTS.length];
                 return (
                   <button

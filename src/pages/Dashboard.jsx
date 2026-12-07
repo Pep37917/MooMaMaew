@@ -1,5 +1,8 @@
-import { useState, useEffect, lazy, Suspense } from "react";
-import { Routes, Route, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { Routes, Route, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { api } from "../api/client.js";
+import { useApi } from "../api/hooks.js";
+import LoadState from "../components/LoadState.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTourActions } from "../context/TourContext.jsx";
 import DashboardNav from "../components/dashboard/DashboardNav.jsx";
@@ -52,85 +55,31 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modal.open]);
 
-  // ── User data (placeholder — replace with API fetch) ──────────────
-  // e.g. useEffect(() => { fetch("/api/dashboard").then(r => r.json()).then(setData) }, [])
-  const [lessons] = useState({
-    remaining: 10,
-    clusters: [
-      { id: "school",  icon: "🎒", name: "School",  pct: 90 },
-      { id: "general", icon: "🧩", name: "General", pct: 70 },
-      { id: "work",    icon: "📋", name: "Work",    pct: 60 },
-    ],
-    upcomingWords: [
-      { id: "moo",  thai: "หมู",  en: "pig",  dot: "#F48FB1" },
-      { id: "ma",   thai: "หมา",  en: "dog",  dot: "#9575CD" },
-      { id: "maew", thai: "แมว",  en: "cat",  dot: "#4FC3F7" },
-      { id: "nok",  thai: "นก",  en: "bird", dot: "#4DB6AC" },
-    ],
-  });
-  const [reviews, setReviews] = useState({
-    remaining: 10,
-    streakDays: 69,
-    commonMistakes: [
-      { id: "kwai",  thai: "ควาย", en: "buffalo",  accuracy: 50 },
-      { id: "chang", thai: "ช้าง", en: "elephant", accuracy: 70 },
-      { id: "tao",   thai: "เต่า", en: "turtle",   accuracy: 90 },
-    ],
-  });
-  const [altReview, setAltReview] = useState({ remaining: 10, streakDays: 69 });
+  // ── User data — one request for every card (GET /api/dashboard) ──
+  // Re-fetched each time the learner lands back on "/", so counts reflect the
+  // lesson or review they just finished.
+  const location = useLocation();
+  const dash = useApi(() => api.get("/dashboard"), []);
+  const { reload: reloadDashboard } = dash;
+  const onHome = location.pathname === "/";
+  const wasHome = useRef(onHome);
+  useEffect(() => {
+    if (onHome && !wasHome.current) reloadDashboard();
+    wasHome.current = onHome;
+  }, [onHome, reloadDashboard]);
+  const d = dash.data;
 
-  const [loginStreak] = useState({
-    days: 23,
-    bestStreak: 69,
-    since: "Jan 1st, 2020",
-    weekDays: [
-      { label: "Fri", state: "done" },
-      { label: "Sat", state: "done" },
-      { label: "Sun", state: "done" },
-      { label: "Mon", state: "done" },
-      { label: "Tue", state: "today" },
-    ],
-  });
+  const lessons = d?.lessons;
+  const reviews = d?.reviews;
+  const altReview = d?.altReview;
+  const loginStreak = d && { ...d.loginStreak, since: d.loginStreak.since ? formatDay(d.loginStreak.since, true) : "Today" };
+  const clusterCompletion = d?.clusterCompletion;
+  const reviewsAccuracy = d?.reviewsAccuracy;
+  const notices = d?.notices.map((n) => ({ ...n, date: formatDay(n.date) }));
+  const reviewsTotal = d?.reviewsTotal;
 
-  const [clusterCompletion] = useState({
-    completedCount: 2,
-    totalCount: 7,
-    clusters: [
-      { id: "work", name: "Work", icon: "💼", pct: 62, words: [
-        { id: "w1", thai: "งาน",           en: "work",     pct: 80 },
-        { id: "w2", thai: "บริษัท",        en: "company",  pct: 70 },
-        { id: "w3", thai: "เงินเดือน",     en: "salary",   pct: 55 },
-        { id: "w4", thai: "ประชุม",        en: "meeting",  pct: 40 },
-        { id: "w5", thai: "เพื่อนร่วมงาน", en: "colleague",pct: 65 },
-        { id: "w6", thai: "ลาออก",         en: "resign",   pct: 30 },
-      ] },
-      { id: "school", name: "School", icon: "🎒", pct: 74, words: [
-        { id: "s1", thai: "โรงเรียน", en: "school",   pct: 90 },
-        { id: "s2", thai: "ครู",       en: "teacher",  pct: 85 },
-        { id: "s3", thai: "การบ้าน",   en: "homework", pct: 60 },
-        { id: "s4", thai: "สอบ",       en: "exam",     pct: 55 },
-        { id: "s5", thai: "ห้องเรียน", en: "classroom",pct: 78 },
-        { id: "s6", thai: "เพื่อน",    en: "friend",   pct: 95 },
-      ] },
-      { id: "food", name: "Food", icon: "🍜", pct: 45, words: [
-        { id: "f1", thai: "ข้าว",    en: "rice",     pct: 90 },
-        { id: "f2", thai: "น้ำ",     en: "water",    pct: 85 },
-        { id: "f3", thai: "อร่อย",   en: "delicious",pct: 50 },
-        { id: "f4", thai: "เผ็ด",    en: "spicy",    pct: 20 },
-        { id: "f5", thai: "หวาน",    en: "sweet",    pct: 35 },
-        { id: "f6", thai: "ร้านอาหาร", en: "restaurant", pct: 15 },
-      ] },
-    ],
-  });
-
-  const [reviewsAccuracy] = useState({ week: 95, month: 88, year: 91, allTime: 89 });
-
-  const [notices] = useState([
-    { id: "6.9", version: "6.9", date: "Jan 1st",  items: ["New lesson pipeline", "Improved audio playback"] },
-    { id: "6.7", version: "6.7", date: "Dec 20th", items: ["Dark mode polish", "Various bug fixes"] },
-    { id: "6.5", version: "6.5", date: "Dec 5th",  items: ["Festival mode added", "New lotus streak animation"] },
-  ]);
-
+  // NOT SERVED BY THE API YET — nobody has defined how these are calculated
+  // (see backend/README.md). Still the prototype's sample values.
   const [progressStats] = useState({
     stats: [
       { id: "understand", icon: "chat",   label: "You can now understand…", pct: 67, caption: "of everyday conversations", from: "#4E9A46", to: "#7BC74D", text: "#3E7A2E" },
@@ -161,11 +110,9 @@ export default function Dashboard() {
     .sort((a, b) => b.current / b.target - a.current / a.target)
     .slice(0, 3);
 
-  const [reviewsTotal] = useState({ count: 69420, periodLabel: "year", percentile: 0.1 });
-
   // ── Navigation handlers — each pushes a real URL via the router ──
   const startLessons     = () => navigate("/reading");
-  const finishReading    = (wordIds) => console.log("→ transfer to daily reviews:", wordIds); // placeholder — future: append to reviews queue via API
+  const finishReading    = () => {}; // VocabularyReadingSession posts /lessons/complete itself
   const startReview      = () => navigate("/review");
   const startAltReview   = () => navigate("/altreview");
   const goToClustersTab  = () => navigate("/clusters");
@@ -178,11 +125,9 @@ export default function Dashboard() {
   const goToArticles         = () => console.log("→ Articles page");
   const goToMilestones       = () => navigate("/milestones");
 
-  // Each answered/completed review ticks the matching card's remaining count down by
-  // one — state lives here (not in the session components) so it survives navigating
-  // back to the dashboard and is ready to sync with a real API later.
-  const finishOneReview    = () => setReviews((r) => ({ ...r, remaining: Math.max(0, r.remaining - 1) }));
-  const finishOneAltReview = () => setAltReview((a) => ({ ...a, remaining: Math.max(0, a.remaining - 1) }));
+  // Remaining counts are the server's — re-read when the learner returns to "/".
+  const finishOneReview    = () => {};
+  const finishOneAltReview = () => {};
 
   return (
     <Suspense fallback={<RouteFallback />}>
@@ -191,19 +136,20 @@ export default function Dashboard() {
       <Route path="/clusters/:clusterId" element={<ClusterWordsPage onBack={() => navigate("/clusters")} />} />
       <Route path="/review" element={<ReviewSession onBack={() => navigate("/")} onReviewedOne={finishOneReview} />} />
       <Route path="/reading" element={<VocabularyReadingSession onBack={() => navigate("/")} onFinish={finishReading} />} />
-      <Route path="/altreview" element={<AlternativeReviewSession onBack={() => navigate("/")} onNextReview={finishOneAltReview} remaining={altReview.remaining} />} />
+      <Route path="/altreview" element={<AlternativeReviewSession onBack={() => navigate("/")} onNextReview={finishOneAltReview} />} />
       <Route path="/milestones" element={<MilestonesPage data={milestones} onBack={() => navigate("/")} />} />
-      <Route path="/profile" element={
+      <Route path="/profile" element={!d ? <LoadState error={dash.error} onRetry={dash.reload} /> :
         <ProfilePage
           onBack={() => navigate("/")}
           loginStreak={loginStreak}
           reviewsTotal={reviewsTotal}
           reviewsAccuracy={reviewsAccuracy}
           milestones={milestones}
+          wordsByTier={d.wordsByTier}
         />
       } />
       <Route path="*" element={<Navigate to="/" replace />} />
-      <Route path="/" element={
+      <Route path="/" element={!d ? <LoadState error={dash.error} onRetry={dash.reload} label="Loading your dashboard…" /> :
         <div className="relative min-h-screen overflow-hidden bg-[#FBFCF9] dark:bg-[#0A1424] transition-colors duration-300"
       style={{ fontFamily: "'Quicksand',sans-serif" }}>
 
@@ -281,6 +227,15 @@ export default function Dashboard() {
     </Routes>
     </Suspense>
   );
+}
+
+// "2026-01-01" → "Jan 1st" (or "Jan 1st, 2026"), the format the cards were designed with.
+function formatDay(iso, withYear = false) {
+  const date = new Date(`${iso}T00:00:00`);
+  const n = date.getDate();
+  const suffix = n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th";
+  const month = date.toLocaleString("en-US", { month: "short" });
+  return `${month} ${n}${suffix}${withYear ? `, ${date.getFullYear()}` : ""}`;
 }
 
 // Shown only for the brief moment a lazily-loaded sub-page's chunk is in flight.

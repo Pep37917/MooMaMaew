@@ -1,0 +1,862 @@
+{
+ "words": [
+  {
+   "tone": "falling",
+   "en": "No, Refusal",
+   "definition": "no",
+   "accepted": [
+    "not",
+    "refusal",
+    "negation"
+   ],
+   "explanation": "Used right before a verb or adjective to negate it — the single most common way to say “no” or “not” in Thai.",
+   "thaiAlt": [
+    {
+     "thai": "ไม่ใช่"
+    },
+    {
+     "thai": "เปล่า"
+    }
+   ],
+   "engAlt": [],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "general",
+     "label": "General"
+    }
+   ],
+   "typeTags": [
+    "Common Use"
+   ],
+   "finalConsonant": null,
+   "examples": [
+    {
+     "thai": "ฉันไม่ชอบกาแฟ",
+     "en": "I don't like coffee"
+    },
+    {
+     "thai": "เขาไม่มาวันนี้",
+     "en": "He isn't coming today"
+    },
+    {
+     "thai": "ไม่เป็นไร",
+     "en": "It's okay / Never mind"
+    }
+   ],
+   "id": "mai",
+   "thai": "ไม่",
+   "roman": "mâi"
+  },
+  {
+   "tone": "rising",
+   "en": "Pig, Pork",
+   "definition": "pig",
+   "accepted": [
+    "pork"
+   ],
+   "explanation": "Refers to the animal or its meat — “หมูทอด” is fried pork, one of the most common dishes on a Thai menu.",
+   "thaiAlt": [
+    {
+     "thai": "สุกร"
+    }
+   ],
+   "engAlt": [],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "food",
+     "label": "Food"
+    }
+   ],
+   "typeTags": [
+    "Noun"
+   ],
+   "finalConsonant": null,
+   "examples": [
+    {
+     "thai": "ฉันสั่งข้าวหมูทอด",
+     "en": "I ordered fried pork with rice"
+    },
+    {
+     "thai": "หมูตัวนี้อ้วนมาก",
+     "en": "This pig is very fat"
+    },
+    {
+     "thai": "แกงหมูอร่อยไหม",
+     "en": "Is the pork curry good?"
+    }
+   ],
+   "id": "muu",
+   "thai": "หมู",
+   "roman": "mǔu"
+  },
+  {
+   "tone": "high",
+   "en": "Water",
+   "definition": "water",
+   "accepted": [],
+   "explanation": "The everyday word for water — also the root of countless compounds like “น้ำแข็ง” (ice) and “น้ำตา” (tears).",
+   "thaiAlt": [
+    {
+     "thai": "ชล"
+    }
+   ],
+   "engAlt": [],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "general",
+     "label": "General"
+    }
+   ],
+   "typeTags": [
+    "Noun",
+    "Common Use"
+   ],
+   "finalConsonant": null,
+   "examples": [
+    {
+     "thai": "ขอน้ำหนึ่งแก้ว",
+     "en": "May I have a glass of water"
+    },
+    {
+     "thai": "น้ำเย็นไหม",
+     "en": "Is the water cold?"
+    },
+    {
+     "thai": "ฉันหิวน้ำ",
+     "en": "I'm thirsty"
+    }
+   ],
+   "id": "nam",
+   "thai": "น้ำ",
+   "roman": "náam"
+  },
+  {
+   "tone": "mid",
+   "en": "Eat",
+   "definition": "eat",
+   "accepted": [
+    "to eat"
+   ],
+   "explanation": "The casual verb for eating or drinking. In polite settings, swap it for “ทาน” or the formal “รับประทาน”.",
+   "thaiAlt": [
+    {
+     "thai": "ทาน"
+    },
+    {
+     "thai": "รับประทาน"
+    }
+   ],
+   "engAlt": [],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "food",
+     "label": "Food"
+    }
+   ],
+   "typeTags": [
+    "Verb",
+    "Common Use"
+   ],
+   "finalConsonant": "น",
+   "examples": [
+    {
+     "thai": "กินข้าวหรือยัง",
+     "en": "Have you eaten yet?"
+    },
+    {
+     "thai": "ฉันกินผลไม้ทุกวัน",
+     "en": "I eat fruit every day"
+    },
+    {
+     "thai": "อยากกินอะไร",
+     "en": "What do you want to eat?"
+    }
+   ],
+   "id": "kin",
+   "thai": "กิน",
+   "roman": "kin"
+  },
+  {
+   "tone": "low",
+   "en": "Forest",
+   "definition": "forest",
+   "accepted": [
+    "jungle",
+    "woods"
+   ],
+   "explanation": "Wild, forested land — “ป่าไม้” means woodland and “สัตว์ป่า” means wild animals.",
+   "thaiAlt": [
+    {
+     "thai": "พง"
+    },
+    {
+     "thai": "ไพร"
+    }
+   ],
+   "engAlt": [],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "travel",
+     "label": "Travel"
+    }
+   ],
+   "typeTags": [
+    "Noun"
+   ],
+   "finalConsonant": null,
+   "examples": [
+    {
+     "thai": "ในป่ามีต้นไม้เยอะ",
+     "en": "There are many trees in the forest"
+    },
+    {
+     "thai": "เราเดินเข้าไปในป่า",
+     "en": "We walked into the forest"
+    },
+    {
+     "thai": "สัตว์ป่าน่ากลัว",
+     "en": "Wild animals are scary"
+    }
+   ],
+   "id": "paa",
+   "thai": "ป่า",
+   "roman": "pàa"
+  },
+  {
+   "tone": "falling",
+   "en": "fridge, refrigerator",
+   "definition": "fridge",
+   "accepted": [
+    "refrigerator",
+    "the fridge"
+   ],
+   "explanation": "Built from ตู้ (cabinet) + เย็น (cold) — literally a “cold cabinet”, and the everyday word for the kitchen appliance that keeps food cool.",
+   "thaiAlt": [
+    {
+     "thai": "ตู้แช่",
+     "en": "chiller"
+    }
+   ],
+   "engAlt": [
+    "refrigerator",
+    "icebox"
+   ],
+   "compositions": [
+    {
+     "id": "tu",
+     "thai": "ตู้",
+     "en": "Cabinet"
+    },
+    {
+     "id": "yen",
+     "thai": "เย็น",
+     "en": "Cold"
+    }
+   ],
+   "clusterTags": [
+    {
+     "cluster": "general",
+     "label": "General"
+    }
+   ],
+   "typeTags": [
+    "Noun",
+    "Common Use"
+   ],
+   "finalConsonant": "น",
+   "examples": [
+    {
+     "thai": "ฉันหาไอศกรีมในตู้เย็นไม่เจอ",
+     "en": "I couldn't find the ice cream in the fridge"
+    },
+    {
+     "thai": "ตู้เย็นเสียตั้งแต่เมื่อวาน",
+     "en": "The fridge has been broken since yesterday"
+    },
+    {
+     "thai": "ช่วยปิดตู้เย็นด้วย",
+     "en": "Please close the fridge"
+    }
+   ],
+   "id": "tuyen",
+   "thai": "ตู้เย็น",
+   "roman": "dtûu-yen"
+  },
+  {
+   "tone": "rising",
+   "en": "dog",
+   "definition": "dog",
+   "accepted": [
+    "a dog"
+   ],
+   "explanation": "The everyday word for a dog. “สุนัข” is the formal equivalent, used in writing and official signage.",
+   "thaiAlt": [
+    {
+     "thai": "สุนัข",
+     "en": "dog (formal)"
+    }
+   ],
+   "engAlt": [
+    "hound",
+    "pup"
+   ],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "general",
+     "label": "General"
+    }
+   ],
+   "typeTags": [
+    "Noun"
+   ],
+   "finalConsonant": null,
+   "examples": [
+    {
+     "thai": "หมาตัวนี้น่ารักมาก",
+     "en": "This dog is very cute"
+    }
+   ],
+   "id": "maa",
+   "thai": "หมา",
+   "roman": "mǎa"
+  },
+  {
+   "tone": "mid",
+   "en": "cool / cold",
+   "definition": "cold",
+   "accepted": [
+    "cool"
+   ],
+   "explanation": "Describes a low temperature — of weather, an object, or a drink. “น้ำเย็น” is cold water, and a fridge is literally a “ตู้เย็น” (cold cabinet).",
+   "thaiAlt": [
+    {
+     "thai": "หนาว"
+    }
+   ],
+   "engAlt": [
+    "chilly",
+    "cool"
+   ],
+   "compositions": [
+    {
+     "id": "tuyen",
+     "thai": "ตู้เย็น",
+     "en": "Fridge"
+    },
+    {
+     "id": "namyen",
+     "thai": "น้ำเย็น",
+     "en": "Cold water"
+    },
+    {
+     "id": "hongyen",
+     "thai": "ห้องเย็น",
+     "en": "Cold room"
+    },
+    {
+     "id": "jaiyen",
+     "thai": "ใจเย็น",
+     "en": "Calm, cool-hearted"
+    },
+    {
+     "id": "akatyen",
+     "thai": "อากาศเย็น",
+     "en": "Cool weather"
+    }
+   ],
+   "clusterTags": [
+    {
+     "cluster": "general",
+     "label": "General"
+    },
+    {
+     "cluster": "travel",
+     "label": "Travel"
+    }
+   ],
+   "typeTags": [
+    "Adjective",
+    "Common Use"
+   ],
+   "finalConsonant": "น",
+   "examples": [
+    {
+     "thai": "วันนี้อากาศเย็นมาก",
+     "en": "The weather is very cold today"
+    },
+    {
+     "thai": "ขอน้ำเย็นแก้วนึงครับ",
+     "en": "Can I get a glass of cold water, please"
+    },
+    {
+     "thai": "ห้องนี้แอร์เย็นเกินไป",
+     "en": "The AC in this room is too cold"
+    }
+   ],
+   "id": "yen",
+   "thai": "เย็น",
+   "roman": "yen"
+  },
+  {
+   "tone": "falling",
+   "en": "cabinet / cupboard",
+   "definition": "cabinet",
+   "accepted": [
+    "cupboard"
+   ],
+   "explanation": "A boxy piece of furniture with doors or drawers for storing things. Combined with เย็น (cold) it forms “ตู้เย็น”, a fridge.",
+   "thaiAlt": [
+    {
+     "thai": "ตู้เก็บของ"
+    }
+   ],
+   "engAlt": [
+    "cupboard",
+    "locker"
+   ],
+   "compositions": [
+    {
+     "id": "tuyen",
+     "thai": "ตู้เย็น",
+     "en": "Fridge"
+    },
+    {
+     "id": "tuseuapha",
+     "thai": "ตู้เสื้อผ้า",
+     "en": "Wardrobe"
+    },
+    {
+     "id": "tueakasan",
+     "thai": "ตู้เอกสาร",
+     "en": "Filing cabinet"
+    },
+    {
+     "id": "tunirapai",
+     "thai": "ตู้นิรภัย",
+     "en": "Safe, vault"
+    },
+    {
+     "id": "tupraisanee",
+     "thai": "ตู้ไปรษณีย์",
+     "en": "Mailbox"
+    }
+   ],
+   "clusterTags": [
+    {
+     "cluster": "work",
+     "label": "Work"
+    },
+    {
+     "cluster": "school",
+     "label": "School"
+    }
+   ],
+   "typeTags": [
+    "Noun"
+   ],
+   "finalConsonant": null,
+   "examples": [
+    {
+     "thai": "ช่วยเก็บจานเข้าตู้ด้วย",
+     "en": "Please put the plates back in the cabinet"
+    },
+    {
+     "thai": "กุญแจตู้อยู่ไหน",
+     "en": "Where's the key to the cabinet"
+    },
+    {
+     "thai": "ตู้ใบนี้ใหญ่เกินไปสำหรับห้อง",
+     "en": "This cabinet is too big for the room"
+    }
+   ],
+   "id": "tu",
+   "thai": "ตู้",
+   "roman": "dtûu"
+  },
+  {
+   "tone": "rising",
+   "en": "Green",
+   "definition": "green",
+   "accepted": [],
+   "explanation": "The color green — of leaves, unripe fruit, or a traffic light. Usually paired with สี (color) as “สีเขียว” when naming the color itself.",
+   "thaiAlt": [
+    {
+     "thai": "สีเขียว"
+    }
+   ],
+   "engAlt": [
+    "green-colored"
+   ],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "general",
+     "label": "General"
+    }
+   ],
+   "typeTags": [
+    "Adjective",
+    "Common Use"
+   ],
+   "finalConsonant": "ว",
+   "examples": [
+    {
+     "thai": "ใบไม้สีเขียว",
+     "en": "The leaves are green"
+    },
+    {
+     "thai": "ไฟเขียวแล้ว ไปได้เลย",
+     "en": "The light is green — you can go"
+    },
+    {
+     "thai": "เต่าตัวนี้สีเขียวเข้ม",
+     "en": "This turtle is dark green"
+    }
+   ],
+   "id": "khiao",
+   "thai": "เขียว",
+   "roman": "khǐao"
+  },
+  {
+   "tone": "low",
+   "en": "Turtle",
+   "definition": "turtle",
+   "accepted": [
+    "tortoise"
+   ],
+   "explanation": "",
+   "thaiAlt": [],
+   "engAlt": [],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "general",
+     "label": "General"
+    }
+   ],
+   "typeTags": [
+    "Noun"
+   ],
+   "finalConsonant": null,
+   "examples": [],
+   "id": "tao",
+   "thai": "เต่า",
+   "roman": "dtàu"
+  },
+  {
+   "tone": "low",
+   "en": "Big",
+   "definition": "big",
+   "accepted": [
+    "large"
+   ],
+   "explanation": "",
+   "thaiAlt": [],
+   "engAlt": [],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "general",
+     "label": "General"
+    }
+   ],
+   "typeTags": [
+    "Adjective"
+   ],
+   "finalConsonant": null,
+   "examples": [],
+   "id": "yai",
+   "thai": "ใหญ่",
+   "roman": "yài"
+  },
+  {
+   "tone": "falling",
+   "en": "Extremely (slang)",
+   "definition": "extremely",
+   "accepted": [],
+   "explanation": "",
+   "thaiAlt": [],
+   "engAlt": [],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "general",
+     "label": "General"
+    }
+   ],
+   "typeTags": [
+    "Slang"
+   ],
+   "finalConsonant": null,
+   "examples": [],
+   "id": "kord",
+   "thai": "โคตร",
+   "roman": "khôot"
+  },
+  {
+   "tone": "falling",
+   "en": "Very",
+   "definition": "very",
+   "accepted": [],
+   "explanation": "",
+   "thaiAlt": [],
+   "engAlt": [],
+   "compositions": [],
+   "clusterTags": [
+    {
+     "cluster": "general",
+     "label": "General"
+    }
+   ],
+   "typeTags": [
+    "Adverb",
+    "Common Use"
+   ],
+   "finalConsonant": null,
+   "examples": [],
+   "id": "maak",
+   "thai": "มาก",
+   "roman": "mâak"
+  }
+ ],
+ "clusters": [
+  {
+   "id": "work",
+   "name": "Work",
+   "icon": "💼",
+   "accent": {
+    "from": "#E8607E",
+    "to": "#C43E5E",
+    "shadow": "rgba(196,62,94,0.45)"
+   },
+   "words": [
+    {
+     "id": "w1",
+     "thai": "งาน",
+     "en": "work",
+     "pct": 80
+    },
+    {
+     "id": "w2",
+     "thai": "บริษัท",
+     "en": "company",
+     "pct": 70
+    },
+    {
+     "id": "w3",
+     "thai": "เงินเดือน",
+     "en": "salary",
+     "pct": 55
+    },
+    {
+     "id": "w4",
+     "thai": "ประชุม",
+     "en": "meeting",
+     "pct": 40
+    },
+    {
+     "id": "w5",
+     "thai": "เพื่อนร่วมงาน",
+     "en": "colleague",
+     "pct": 65
+    },
+    {
+     "id": "w6",
+     "thai": "ลาออก",
+     "en": "resign",
+     "pct": 30
+    },
+    {
+     "id": "w7",
+     "thai": "โบนัส",
+     "en": "bonus",
+     "pct": 0
+    },
+    {
+     "id": "w8",
+     "thai": "สัมภาษณ์",
+     "en": "interview",
+     "pct": 0
+    }
+   ]
+  },
+  {
+   "id": "school",
+   "name": "School",
+   "icon": "🎒",
+   "accent": {
+    "from": "#8FD46A",
+    "to": "#4E9A46",
+    "shadow": "rgba(78,154,70,0.4)"
+   },
+   "words": [
+    {
+     "id": "s1",
+     "thai": "โรงเรียน",
+     "en": "school",
+     "pct": 100
+    },
+    {
+     "id": "s2",
+     "thai": "ครู",
+     "en": "teacher",
+     "pct": 100
+    },
+    {
+     "id": "s3",
+     "thai": "การบ้าน",
+     "en": "homework",
+     "pct": 95
+    },
+    {
+     "id": "s4",
+     "thai": "สอบ",
+     "en": "exam",
+     "pct": 100
+    },
+    {
+     "id": "s5",
+     "thai": "ห้องเรียน",
+     "en": "classroom",
+     "pct": 100
+    },
+    {
+     "id": "s6",
+     "thai": "เพื่อน",
+     "en": "friend",
+     "pct": 100
+    }
+   ]
+  },
+  {
+   "id": "general",
+   "name": "General",
+   "icon": "🧩",
+   "accent": {
+    "from": "#B39DDB",
+    "to": "#7E57C2",
+    "shadow": "rgba(126,87,194,0.4)"
+   },
+   "words": [
+    {
+     "id": "g1",
+     "thai": "คำถาม",
+     "en": "question",
+     "pct": 60
+    },
+    {
+     "id": "g2",
+     "thai": "คำตอบ",
+     "en": "answer",
+     "pct": 50
+    },
+    {
+     "id": "g3",
+     "thai": "ตัวอย่าง",
+     "en": "example",
+     "pct": 40
+    },
+    {
+     "id": "g4",
+     "thai": "ความหมาย",
+     "en": "meaning",
+     "pct": 65
+    },
+    {
+     "id": "g5",
+     "thai": "ประโยค",
+     "en": "sentence",
+     "pct": 55
+    },
+    {
+     "id": "g6",
+     "thai": "ไวยากรณ์",
+     "en": "grammar",
+     "pct": 35
+    },
+    {
+     "id": "g7",
+     "thai": "คำสรรพนาม",
+     "en": "pronoun",
+     "pct": 0
+    }
+   ]
+  },
+  {
+   "id": "food",
+   "name": "Food",
+   "icon": "🍜",
+   "accent": {
+    "from": "#C3CBD6",
+    "to": "#AAB4C0",
+    "shadow": "rgba(0,0,0,0.2)"
+   },
+   "words": []
+  },
+  {
+   "id": "travel",
+   "name": "Travel",
+   "icon": "✈️",
+   "accent": {
+    "from": "#6FD6D0",
+    "to": "#2E9E97",
+    "shadow": "rgba(46,158,151,0.4)"
+   },
+   "words": [
+    {
+     "id": "t1",
+     "thai": "เดินทาง",
+     "en": "travel",
+     "pct": 50
+    },
+    {
+     "id": "t2",
+     "thai": "สนามบิน",
+     "en": "airport",
+     "pct": 40
+    },
+    {
+     "id": "t3",
+     "thai": "ตั๋ว",
+     "en": "ticket",
+     "pct": 35
+    },
+    {
+     "id": "t4",
+     "thai": "หนังสือเดินทาง",
+     "en": "passport",
+     "pct": 45
+    },
+    {
+     "id": "t5",
+     "thai": "โรงแรม",
+     "en": "hotel",
+     "pct": 55
+    },
+    {
+     "id": "t6",
+     "thai": "แผนที่",
+     "en": "map",
+     "pct": 30
+    }
+   ]
+  },
+  {
+   "id": "family",
+   "name": "Family",
+   "icon": "👨‍👩‍👧",
+   "accent": {
+    "from": "#C3CBD6",
+    "to": "#AAB4C0",
+    "shadow": "rgba(0,0,0,0.2)"
+   },
+   "words": []
+  }
+ ]
+}
