@@ -213,3 +213,64 @@ class Dictionary(models.Model):
         from urllib.parse import quote
 
         return self.url_template.replace("{thai}", quote(word.thai))
+
+
+class AltPrompt(models.Model):
+    """
+    An Alternative Review prompt: an image the learner describes by typing Thai
+    words one at a time (frontend PROMPTS in AlternativeReviewSession.jsx).
+    """
+
+    slug = models.SlugField(max_length=80, unique=True, validators=[slug_validator])
+    image_url = models.URLField(blank=True, help_text="Image in object storage / CDN.")
+    art = models.CharField(max_length=40, blank=True, help_text="Legacy key into the frontend's inline SVG registry.")
+    required = models.PositiveSmallIntegerField(default=3, help_text="Words the learner must submit before moving on.")
+    tip = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Word.Status.choices, default=Word.Status.DRAFT)
+
+    class Meta:
+        ordering = ["slug"]
+
+    def __str__(self):
+        return self.slug
+
+
+class AltPromptGroup(models.Model):
+    """A word-type group of recognized words for a prompt, e.g. Adjective: เขียว, ใหญ่."""
+
+    prompt = models.ForeignKey(AltPrompt, on_delete=models.CASCADE, related_name="groups")
+    key = models.SlugField(max_length=40, help_text="e.g. noun, adjective, slang")
+    category = models.CharField(max_length=40, help_text="Label shown, e.g. Adjective")
+    color = models.CharField(max_length=9, default="#B678E0")
+    words = models.ManyToManyField(Word, related_name="alt_prompt_groups")
+    position = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        ordering = ["prompt", "position"]
+
+
+class AltPromptSolution(models.Model):
+    """Model answer shown on the evaluation page."""
+
+    prompt = models.ForeignKey(AltPrompt, on_delete=models.CASCADE, related_name="solutions")
+    thai = models.TextField()
+    en = models.TextField()
+    position = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        ordering = ["prompt", "position"]
+
+
+class Notice(models.Model):
+    """A release-notes entry for the dashboard Notice Board."""
+
+    version = models.CharField(max_length=20, unique=True)
+    published_on = models.DateField()
+    items = models.JSONField(default=list, help_text="List of short bullet strings.")
+    is_published = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["-published_on"]
+
+    def __str__(self):
+        return self.version

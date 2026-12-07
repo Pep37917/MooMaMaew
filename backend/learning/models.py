@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from content.models import Dictionary, Word
+from content.models import AltPrompt, Dictionary, Word
 
 from . import srs
 
@@ -72,23 +72,43 @@ class WordProgress(models.Model):
 
 class ReviewAnswer(models.Model):
     """
-    Append-only log of every graded answer. `client_submission_id` makes a
-    retried request idempotent — a duplicate is rejected with 409 (doc 1.1).
+    Append-only log of every graded answer (lesson batch quiz or meaning review).
+    `client_submission_id` makes a retried request idempotent — a duplicate is
+    rejected with 409 (doc 1.1). `scheduled` marks the answers that moved the
+    SRS schedule: only the first answer while a word is due counts, so a missed
+    word re-asked later in the same session does not count twice.
     """
 
     class Kind(models.TextChoices):
         LESSON = "lesson", "Lesson batch review"
-        MEANING = "meaning", "Meaning review"
-        PRONUNCIATION = "pronunciation", "Pronunciation / tone"
-        ALTERNATIVE = "alternative", "Alternative review"
+        MEANING = "meaning", "Meaning + tone review"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="answers")
     word = models.ForeignKey(Word, on_delete=models.CASCADE, related_name="answers")
-    kind = models.CharField(max_length=14, choices=Kind.choices)
-    answer = models.CharField(max_length=200)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    meaning = models.CharField(max_length=200, blank=True)
+    tone = models.CharField(max_length=8, blank=True)
+    meaning_correct = models.BooleanField(default=False)
+    tone_correct = models.BooleanField(default=False)
     correct = models.BooleanField()
+    scheduled = models.BooleanField(default=False)
     client_submission_id = models.UUIDField(unique=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "created_at"])]
+
+
+class AltReviewSubmission(models.Model):
+    """One completed Alternative Review prompt: the Thai words the learner typed."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="alt_reviews")
+    prompt = models.ForeignKey(AltPrompt, on_delete=models.CASCADE, related_name="submissions")
+    words = models.JSONField(default=list, help_text="Words as typed, in order.")
+    recognized = models.ManyToManyField(Word, blank=True, related_name="alt_review_hits")
+    client_submission_id = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ["-created_at"]

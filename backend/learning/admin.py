@@ -1,7 +1,7 @@
 """Learner data is visible to admins only (editors have no permissions on this app)."""
 from django.contrib import admin
 
-from .models import ReviewAnswer, UserDictionary, UserSynonym, WordNote, WordProgress
+from .models import AltReviewSubmission, ReviewAnswer, UserDictionary, UserSynonym, WordNote, WordProgress
 
 
 @admin.register(WordProgress)
@@ -14,8 +14,8 @@ class WordProgressAdmin(admin.ModelAdmin):
 
 @admin.register(ReviewAnswer)
 class ReviewAnswerAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "user", "word", "kind", "answer", "correct")
-    list_filter = ("kind", "correct")
+    list_display = ("created_at", "user", "word", "kind", "meaning", "tone", "correct", "scheduled")
+    list_filter = ("kind", "correct", "scheduled")
     list_select_related = ("user", "word")
     search_fields = ("user__email", "word__slug")
     raw_id_fields = ("user", "word")
@@ -27,3 +27,4 @@ class ReviewAnswerAdmin(admin.ModelAdmin):
 admin.site.register(UserSynonym, raw_id_fields=("user", "word"))
 admin.site.register(WordNote, raw_id_fields=("user", "word"))
 admin.site.register(UserDictionary, raw_id_fields=("user",))
+admin.site.register(AltReviewSubmission, raw_id_fields=("user", "prompt"), list_display=("created_at", "user", "prompt"))

@@ -50,6 +50,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False, editable=False)
     date_joined = models.DateTimeField(default=timezone.now)
+    last_active_on = models.DateField(null=True, blank=True, editable=False)
 
     objects = UserManager()
 
@@ -70,3 +71,29 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return self.email
+
+
+class RefreshToken(models.Model):
+    """
+    Server-side record of each issued refresh token, so tokens can be rotated
+    (each refresh revokes the one used) and revoked on logout. Only the token's
+    id (`jti`) is stored, never the token itself.
+    """
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="refresh_tokens")
+    jti = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class DailyActivity(models.Model):
+    """One row per learner per local day they used the app — drives the login streak."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="activity_days")
+    day = models.DateField()
+
+    class Meta:
+        ordering = ["-day"]
+        constraints = [models.UniqueConstraint(fields=["user", "day"], name="unique_user_activity_day")]
+        verbose_name_plural = "daily activity"

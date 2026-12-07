@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "corsheaders",
     # Project apps
     "accounts",
     "content",
@@ -44,6 +45,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -110,6 +112,21 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# ── API ──────────────────────────────────────────────────────────────────────
+# The frontend lives on a different origin; allow exactly that origin (doc 1.2).
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+
+# Bearer JWTs (doc 2.2): short access token, long refresh token, rotated on use.
+JWT_SIGNING_KEY = os.environ.get("JWT_SIGNING_KEY") or SECRET_KEY
+JWT_ACCESS_MINUTES = int(os.environ.get("JWT_ACCESS_MINUTES", "15"))
+JWT_REFRESH_DAYS = int(os.environ.get("JWT_REFRESH_DAYS", "30"))
+
+# Learning pace — proposals, adjustable without code changes.
+LESSON_BATCH_SIZE = int(os.environ.get("LESSON_BATCH_SIZE", "5"))
+ALT_REVIEWS_PER_DAY = int(os.environ.get("ALT_REVIEWS_PER_DAY", "10"))
+
+NINJA_DEFAULT_THROTTLE_RATES = {"auth": "10/min", "anon": "20/min", "user": "600/min"}
 
 MAILERS = {
     "default": {

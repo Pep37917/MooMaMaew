@@ -10,6 +10,7 @@ from django.urls import path
 
 from .importer import ImportReport, read_xlsx, run_import
 from .models import (
+    AltPrompt, AltPromptGroup, AltPromptSolution, Notice,
     Cluster, Dictionary, Example, Syllable, SyllableAudio, ThaiAlternative, TypeTag, Word, WordComponent,
 )
 
@@ -140,3 +141,26 @@ class SyllableAudioAdmin(admin.ModelAdmin):
 @admin.register(Dictionary)
 class DictionaryAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "kind", "url_template")
+
+
+class AltPromptGroupInline(admin.StackedInline):
+    model = AltPromptGroup
+    extra = 0
+    autocomplete_fields = ("words",)
+
+
+class AltPromptSolutionInline(admin.TabularInline):
+    model = AltPromptSolution
+    extra = 1
+
+
+@admin.register(AltPrompt)
+class AltPromptAdmin(admin.ModelAdmin):
+    list_display = ("slug", "required", "status")
+    list_filter = ("status",)
+    inlines = (AltPromptGroupInline, AltPromptSolutionInline)
+
+
+@admin.register(Notice)
+class NoticeAdmin(admin.ModelAdmin):
+    list_display = ("version", "published_on", "is_published")

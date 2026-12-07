@@ -31,6 +31,38 @@ Configuration comes from environment variables; see `.env.example`.
 template in `docs/import-template/`. The per-learner fields of that schema
 (`pct`, `stats`, `note`, `userSyns`, `dictionaries`) live in `learning`.
 
+## API
+
+Full reference with try-it-out: `/api/docs`. Word payloads use the exact field
+names of the frontend's `src/data/words.js`.
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /auth/signup`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me` |
+| Words | `GET /words` (`?q=&cluster=&tone=&page=&pageSize=`), `GET /words/{id}` |
+| Clusters | `GET /clusters`, `GET /clusters/{id}` |
+| Lessons | `GET /lessons/next`, `POST /lessons/complete` |
+| Reviews | `GET /reviews/next`, `POST /answers` |
+| Alternative review | `GET /alt-reviews/next`, `POST /alt-reviews/{id}/check`, `POST /alt-reviews/{id}/complete` |
+| Learner's own data | `POST/DELETE /words/{id}/synonyms`, `PUT/DELETE /words/{id}/note`, `GET/PUT /me/dictionaries`, `GET /dictionaries` |
+| Dashboard | `GET /dashboard` |
+
+**Auth**: `Authorization: Bearer <access>`. Access tokens last 15 min, refresh
+tokens 30 days; each refresh rotates the refresh token, logout revokes it.
+
+**Errors** always look like `{"error": {"status", "code", "message", "details"?}}`.
+Codes: `not_authenticated`, `token_expired` (refresh and retry), `token_invalid`,
+`refresh_expired` (sign in again), `invalid_credentials`, `email_taken`,
+`duplicate_submission` (409), `validation_error` (422), `rate_limited` (429),
+`not_found`.
+
+**Grading** (`learning/grading.py`) copies the frontend's two rules exactly.
+`learning/grading_cases.json` holds shared cases that the frontend's tests
+should load too, so the two implementations cannot drift.
+
+Not served yet (no rules defined): `progressStats`, `milestones`,
+`reviewsTotal.percentile`.
+
 ## Importing the word bank
 
 Template: `docs/import-template/MooMaMaew-word-import-template.xlsx`.
