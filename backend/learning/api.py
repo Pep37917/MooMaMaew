@@ -13,7 +13,7 @@ from pydantic import Field
 from accounts.auth import jwt_auth
 from config.errors import ApiError
 from content import serializers as s
-from content.models import AltPrompt, Dictionary, Tone, Word
+from content.models import AltPrompt, Cluster, Dictionary, Tone, Word
 
 from . import grading
 from .models import (
@@ -31,14 +31,21 @@ def _details(user, words):
     return [s.detail(w, user) for w in words]
 
 
-def unintroduced(user):
-    return s.detail_queryset().exclude(progress__user=user).order_by("id")
+def unintroduced(user, cluster=None):
+    qs = s.detail_queryset().exclude(progress__user=user).order_by("id")
+    return qs.filter(clusters__slug=cluster).distinct() if cluster else qs
 
 
-def due(user, now=None):
-    return WordProgress.objects.filter(
+def due(user, now=None, cluster=None):
+    qs = WordProgress.objects.filter(
         user=user, due_at__lte=now or timezone.now(), word__status=Word.Status.PUBLISHED,
     )
+    return qs.filter(word__clusters__slug=cluster).distinct() if cluster else qs
+
+
+def _check_cluster(cluster):
+    if cluster and not Cluster.objects.filter(slug=cluster).exists():
+        raise ApiError(404, "not_found", f"Unknown cluster '{cluster}'.")
 
 
 def alt_done_today(user):
@@ -63,10 +70,12 @@ class LessonCompleteOut(Schema):
 
 
 @router.get("/lessons/next", response=LessonOut, tags=["lessons"])
-def next_lesson(request, limit: Optional[int] = Query(None, ge=1, le=50)):
+def next_lesson(request, limit: Optional[int] = Query(None, ge=1, le=50),
+                cluster: Optional[str] = Query(None, description="Only words in this cluster (category).")):
     """Words not yet introduced to this learner, in content order. Read them, then POST /lessons/complete."""
+    _check_cluster(cluster)
     limit = limit or settings.LESSON_BATCH_SIZE
-    qs = unintroduced(request.auth)
+    qs = unintroduced(request.auth, cluster)
     return {"words": _details(request.auth, qs[:limit]), "batchSize": settings.LESSON_BATCH_SIZE,
             "remaining": qs.count()}
 
@@ -94,9 +103,12 @@ class ReviewQueueOut(Schema):
 
 
 @router.get("/reviews/next", response=ReviewQueueOut, tags=["reviews"])
-def next_reviews(request, limit: int = Query(50, ge=1, le=200)):
-    """Words due for review now, most overdue first."""
-    progress = due(request.auth).order_by("due_at")
+def next_reviews(request, limit: int = Query(50, ge=1, le=200),
+                 cluster: Optional[str] = Query(None, description="Only words in this cluster (category)."),
+                 shuffle: bool = Query(False, description="Random order instead of most overdue first.")):
+    """Words due for review now — most overdue first, or shuffled."""
+    _check_cluster(cluster)
+    progress = due(request.auth, cluster=cluster).order_by("?" if shuffle else "due_at")
     ids = list(progress.values_list("word_id", flat=True)[:limit])
     by_id = {w.id: w for w in s.detail_queryset().filter(id__in=ids)}
     return {"words": _details(request.auth, [by_id[i] for i in ids if i in by_id]), "remaining": progress.count()}

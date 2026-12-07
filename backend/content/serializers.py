@@ -72,6 +72,7 @@ class WordSummaryOut(Schema):
 
 
 class WordOut(WordSummaryOut):
+    audioUrl: Optional[str] = None
     accepted: list[str]
     explanation: str
     thaiAlt: list[ThaiAltOut]
@@ -125,7 +126,7 @@ def detail(word, user):
     progress = WordProgress.objects.filter(user=user, word=word).first()
     note = WordNote.objects.filter(user=user, word=word).values_list("text", flat=True).first()
     audio = {
-        (a.base, a.tone): a.audio_url
+        (a.base, a.tone): a.url
         for a in SyllableAudio.objects.filter(base__in=[base_roman(s.roman) for s in word.syllables.all()])
     }
     dictionaries = [
@@ -135,6 +136,7 @@ def detail(word, user):
     ]
     return {
         **summary(word, progress),
+        "audioUrl": word.audio_url,
         "accepted": word.accepted,
         "explanation": word.explanation,
         "thaiAlt": [{"thai": a.thai, "en": a.en or None} for a in word.thai_alternatives.all()],

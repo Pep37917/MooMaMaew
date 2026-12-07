@@ -55,6 +55,15 @@ names of the frontend's `src/data/words.js`.
 | Alternative review | `GET /alt-reviews/next`, `POST /alt-reviews/{id}/check`, `POST /alt-reviews/{id}/complete` |
 | Learner's own data | `POST/DELETE /words/{id}/synonyms`, `PUT/DELETE /words/{id}/note`, `GET/PUT /me/dictionaries`, `GET /dictionaries` |
 | Dashboard | `GET /dashboard` |
+| Account | `DELETE /auth/me` (`{"password", "confirm": "DELETE"}`) |
+| **Back-office** (editor/admin) | `/manage/clusters`, `/manage/words` (CRUD, drafts included), `/manage/words/{id}/audio`, `/manage/syllable-audio`, `/manage/syllable-audio/plan`, `/manage/import` |
+
+`/lessons/next` and `/reviews/next` take `?cluster=` to study one category; `/reviews/next?shuffle=true` randomizes.
+
+**Audio** uploads (mp3/m4a/wav/ogg/webm, max 5 MB, content-checked) are stored under
+`MEDIA_ROOT` and served by Nginx at `/media/`. `GET /manage/syllable-audio/plan`
+answers "how many recordings do we need?" in distinct syllable + tone pairs
+(`?includeDecoys=true` adds every other tone for the tone quiz).
 
 **Auth**: `Authorization: Bearer <access>`. Access tokens last 15 min, refresh
 tokens 30 days; each refresh rotates the refresh token, logout revokes it.
@@ -71,6 +80,16 @@ should load too, so the two implementations cannot drift.
 
 Not served yet (no rules defined): `progressStats`, `milestones`,
 `reviewsTotal.percentile`.
+
+## Database diagram
+
+[`docs/backend/er-diagram.md`](../docs/backend/er-diagram.md), regenerated with
+`python manage.py er_diagram > ../docs/backend/er-diagram.md` after model changes.
+
+## Deployment
+
+Docker Compose (PostgreSQL + gunicorn + Nginx/HTTPS + nightly backups): see
+[`deploy/DEPLOY.md`](../deploy/DEPLOY.md).
 
 ## Importing the word bank
 
