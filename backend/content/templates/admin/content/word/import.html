@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a> ›
+  <a href="{% url 'admin:app_list' app_label='content' %}">Content</a> ›
+  <a href="{% url 'admin:content_word_changelist' %}">Words</a> › Import
+</div>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+  {% if report %}
+    {% if report.ok %}
+      <h2>Check passed{% if filename %}: {{ filename }}{% endif %}</h2>
+      <pre style="background:var(--darkened-bg);padding:12px">{{ report.as_text }}</pre>
+      <p>Words not in this file are left as they are. For each word in the file, its examples,
+         Thai alternatives, syllables and components are replaced by the file's.</p>
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="token" value="{{ token }}">
+        <p><label><input type="checkbox" name="publish"> Publish new words straight away (otherwise they start as Draft)</label></p>
+        <input type="submit" class="default" value="Import now">
+        <a href="{% url 'admin:content_word_import' %}" class="button">Choose another file</a>
+      </form>
+    {% else %}
+      <h2>{{ report.errors|length }} problem{{ report.errors|length|pluralize }} found — nothing was imported</h2>
+      <table>
+        <thead><tr><th>Sheet</th><th>Row</th><th>Column</th><th>Problem</th></tr></thead>
+        <tbody>
+        {% for sheet, row, col, msg in report.errors %}
+          <tr><td>{{ sheet }}</td><td>{{ row|default_if_none:"" }}</td><td>{{ col|default_if_none:"" }}</td><td>{{ msg }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p>Fix these in the spreadsheet, then upload it again.</p>
+    {% endif %}
+  {% endif %}
+
+  {% if not report or not report.ok %}
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <p>Upload the filled-in word bank template (.xlsx). The file is checked first; nothing is saved until you confirm.</p>
+    <p><input type="file" name="file" accept=".xlsx" required></p>
+    <input type="submit" class="default" value="Check file">
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

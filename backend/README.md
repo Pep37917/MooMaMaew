@@ -1,0 +1,100 @@
+# MooMaMaew API
+
+Django 6.1 + Django Ninja backend for the MooMaMaew vocabulary app.
+
+## Run locally
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py createsuperuser
+.venv/bin/python manage.py runserver
+```
+
+- Admin: http://localhost:8000/admin/
+- API docs: http://localhost:8000/api/docs
+- Tests: `.venv/bin/python manage.py test`
+
+Configuration comes from environment variables; see `.env.example`.
+
+## Apps
+
+| App | Holds | Who edits it |
+|---|---|---|
+| `accounts` | `User` (email login) with `role`: learner / editor / admin | admin |
+| `content` | The word bank: `Word`, `Cluster`, `TypeTag`, `Example`, `ThaiAlternative`, `Syllable`, `WordComponent`, `SyllableAudio`, `Dictionary` | editors + admin |
+| `learning` | Per-learner state: `WordProgress` (SRS schedule), `ReviewAnswer` log, `UserSynonym`, `WordNote`, `UserDictionary` | the app; admin can view |
+
+`content` mirrors the schema in the frontend's `src/data/words.js` and the Excel
+template in `docs/import-template/`. The per-learner fields of that schema
+(`pct`, `stats`, `note`, `userSyns`, `dictionaries`) live in `learning`.
+
+## API
+
+Full reference with try-it-out: `/api/docs`. Word payloads use the exact field
+names of the frontend's `src/data/words.js`.
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /auth/signup`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me` |
+| Words | `GET /words` (`?q=&cluster=&tone=&page=&pageSize=`), `GET /words/{id}` |
+| Clusters | `GET /clusters`, `GET /clusters/{id}` |
+| Lessons | `GET /lessons/next`, `POST /lessons/complete` |
+| Reviews | `GET /reviews/next`, `POST /answers` |
+| Alternative review | `GET /alt-reviews/next`, `POST /alt-reviews/{id}/check`, `POST /alt-reviews/{id}/complete` |
+| Learner's own data | `POST/DELETE /words/{id}/synonyms`, `PUT/DELETE /words/{id}/note`, `GET/PUT /me/dictionaries`, `GET /dictionaries` |
+| Dashboard | `GET /dashboard` |
+
+**Auth**: `Authorization: Bearer <access>`. Access tokens last 15 min, refresh
+tokens 30 days; each refresh rotates the refresh token, logout revokes it.
+
+**Errors** always look like `{"error": {"status", "code", "message", "details"?}}`.
+Codes: `not_authenticated`, `token_expired` (refresh and retry), `token_invalid`,
+`refresh_expired` (sign in again), `invalid_credentials`, `email_taken`,
+`duplicate_submission` (409), `validation_error` (422), `rate_limited` (429),
+`not_found`.
+
+**Grading** (`learning/grading.py`) copies the frontend's two rules exactly.
+`learning/grading_cases.json` holds shared cases that the frontend's tests
+should load too, so the two implementations cannot drift.
+
+Not served yet (no rules defined): `progressStats`, `milestones`,
+`reviewsTotal.percentile`.
+
+## Importing the word bank
+
+Template: `docs/import-template/MooMaMaew-word-import-template.xlsx`.
+
+- **Content team**: Admin → Words → *Import from Excel*. The file is checked
+  first and every problem is listed by sheet, row and column; nothing is saved
+  until *Import now* is pressed.
+- **Developers**: `.venv/bin/python manage.py import_words <file.xlsx | folder-of-csvs> [--dry-run] [--publish]`
+
+All or nothing: one bad row and nothing is written. Words are matched by id and
+updated; for each word in the file its examples, alternatives, syllables and
+components are replaced. Words not in the file are never touched. New words
+start as Draft unless published at import. Rules live in `content/importer.py`.
+
+## Roles
+
+`User.role` is the only thing to set. On save it derives `is_staff`,
+`is_superuser` and membership of the **Editors** group, which holds every
+permission on the `content` app and nothing else (re-synced after each `migrate`).
+
+## Mastery
+
+`WordProgress` stores the SRS interval, ease and reps; the mastery `pct` is
+computed from the interval in `learning/srs.py` and never stored. The curve is
+calibrated to the frontend's tiers (1–49 / 50–74 / 75–99 / 100). Its constants
+are a proposal awaiting client sign-off.
+
+## Open decisions reflected in the model
+
+- **Dictionaries**: built as "per learner, applied to every word"
+  (`UserDictionary`), the option the client leaned toward. Not yet confirmed.
+- **Audio**: `SyllableAudio` is keyed by (romanization without tone marks, tone).
+  Whether tone-quiz decoys need their own recordings is still open.
+- **"Sunset"** means both the top mastery tier and the "sunsetted words" page in
+  the frontend. Nothing in the backend uses the word yet; rename before it does.

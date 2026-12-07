@@ -1,0 +1,20 @@
+{
+  "_about": "Shared grading cases. Backend: learning/tests.py. Frontend: load this file in a test of meaningMatches() (lesson) and the ReviewSession check (meaning). Both must agree.",
+  "cases": [
+    {"rule": "lesson",  "definition": "forest", "accepted": ["jungle", "woods"], "typed": "forest", "expected": true},
+    {"rule": "lesson",  "definition": "forest", "accepted": ["jungle", "woods"], "typed": "  Forest ", "expected": true},
+    {"rule": "lesson",  "definition": "forest", "accepted": ["jungle", "woods"], "typed": "the forest", "expected": true},
+    {"rule": "lesson",  "definition": "forest", "accepted": ["jungle", "woods"], "typed": "a jungle", "expected": true},
+    {"rule": "lesson",  "definition": "forest", "accepted": ["jungle", "woods"], "typed": "dark forests", "expected": true},
+    {"rule": "lesson",  "definition": "forest", "accepted": ["jungle", "woods"], "typed": "fores", "expected": false},
+    {"rule": "lesson",  "definition": "forest", "accepted": ["jungle", "woods"], "typed": "", "expected": false},
+    {"rule": "lesson",  "definition": "forest", "accepted": ["jungle", "woods"], "typed": "the ", "expected": false},
+    {"rule": "lesson",  "definition": "eat", "accepted": ["to eat"], "typed": "great", "expected": true},
+    {"rule": "meaning", "definition": "fridge", "accepted": ["refrigerator", "the fridge"], "typed": "fridge", "expected": true},
+    {"rule": "meaning", "definition": "fridge", "accepted": ["refrigerator", "the fridge"], "typed": " Refrigerator! ", "expected": true},
+    {"rule": "meaning", "definition": "fridge", "accepted": ["refrigerator", "the fridge"], "typed": "the fridge.", "expected": true},
+    {"rule": "meaning", "definition": "fridge", "accepted": ["refrigerator", "the fridge"], "typed": "a fridge", "expected": false},
+    {"rule": "meaning", "definition": "fridge", "accepted": ["refrigerator", "the fridge"], "typed": "fridges", "expected": false},
+    {"rule": "meaning", "definition": "dog", "accepted": ["a dog"], "typed": "dog?", "expected": true}
+  ]
+}
