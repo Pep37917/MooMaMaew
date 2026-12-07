@@ -3,7 +3,7 @@ const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
 /**
  * Login Streak card.
- * data: { days, bestStreak, since, weekDays: [{label, state}] } — state: "done" | "today"
+ * data: { days, bestStreak, since, weekDays: [{label, state}] } — state: "done" | "today" | "missed"
  */
 export default function LoginStreakCard({ data }) {
   return (
@@ -75,7 +75,7 @@ export default function LoginStreakCard({ data }) {
             <FishIcon className="absolute left-[30%] bottom-2.5 w-5 opacity-80" style={{ animation: "float-soft 4.5s ease-in-out infinite", animationDelay: "0.6s" }} />
 
             {data.weekDays.map((d, i) => (
-              <div key={d.label} className="relative z-10 flex items-center justify-center">
+              <div key={d.label} className={`relative z-10 flex items-center justify-center ${d.state === "missed" ? "opacity-30 grayscale" : ""}`} title={d.state === "missed" ? "Missed" : undefined}>
                 <LotusIcon glow={d.state === "today"} delay={`${i * 0.1}s`} />
               </div>
             ))}

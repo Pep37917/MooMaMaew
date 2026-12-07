@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { TONES, TONE_BY_ID, shuffle } from "../../utils/tones.js";
 import { acceptedMeanings } from "../../data/words.js";
+import { api, submissionId } from "../../api/client.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
@@ -61,6 +62,10 @@ export default function BatchReview({ words, onDone, onBack }) {
 
   const check = useCallback(() => { if (canCheck) setChecked(true); }, [canCheck]);
   const next = useCallback(() => {
+    // Logged server-side for the record (the server re-grades it with the same rule).
+    // Lesson answers never move the review schedule, so a failed log mustn't block the quiz.
+    api.post("/answers", { submissionId: submissionId(), word: word.id, kind: "lesson", meaning, tone })
+      .catch(() => {});
     setResults((r) => (word.id in r ? r : { ...r, [word.id]: { toneOk: toneOkNow, meaningOk: meaningOkNow } }));
     setAttempts((a) => ({ ...a, [word.id]: (a[word.id] ?? 0) + 1 }));
     setQueue((q) => {
@@ -70,7 +75,7 @@ export default function BatchReview({ words, onDone, onBack }) {
     setMeaning("");
     setTone(null);
     setChecked(false);
-  }, [word, toneOkNow, meaningOkNow, fullyCorrectNow]);
+  }, [word, meaning, tone, toneOkNow, meaningOkNow, fullyCorrectNow]);
 
   // Queue empties asynchronously (via the setQueue above), so this is what actually
   // hands off to the summary — not `next()` itself, which can't yet know the queue's

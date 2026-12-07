@@ -1,40 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
-import DictionaryPage, { DICTIONARY } from "./DictionaryPage.jsx";
-import { wordsByIds } from "../data/words.js";
+import DictionaryPage from "./DictionaryPage.jsx";
+import { hasEntry } from "../api/words.js";
+import { api, submissionId } from "../api/client.js";
+import { useApi } from "../api/hooks.js";
+import LoadState from "../components/LoadState.jsx";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
 
-// ── placeholder prompt queue (replace with API fetch) ──
-// e.g. useEffect(() => { fetch("/api/alt-reviews/next").then(r => r.json()).then(setPrompt) }, [])
-// `art` keys into ART below — swap for real image URLs once the backend serves them.
-// `required` is how many words the user must submit before moving on — simpler images
-// ask for fewer (3), busier/more complex ones ask for more (5+).
-// `words` groups the prompt's recognized vocabulary by *word type* (noun/adjective/
-// slang…) purely for labeling; each group lists word ids into src/data/words.js.
+// ── prompts come from GET /api/alt-reviews/next ──
+// { id, imageUrl, art, required, words: [{ id, category, color, accepted: [{id, thai, en}] }],
+//   solutions: [{thai, en}], tip, remaining }
+// `art` keys into the inline SVG registry below until real images are uploaded (imageUrl).
+// `required` is how many words the user must submit before moving on.
 // Words are submitted one at a time (not a full sentence); whichever submitted word
-// matches an accepted id gets tagged with that word type — unrecognized words still
+// matches an accepted word gets tagged with that word type — unrecognized words still
 // count toward `required`, there's just no tag/color for them.
-const PROMPTS = [
-  {
-    id: "turtle",
-    art: "turtle",
-    required: 3,
-    words: [
-      { id: "noun",      category: "Noun",      color: "#B678E0", accepted: wordsByIds(["tao"]) },
-      { id: "adjective", category: "Adjective", color: "#4FB06A", accepted: wordsByIds(["khiao", "yai"]) },
-      { id: "slang",     category: "Slang",     color: "#F0865E", accepted: wordsByIds(["kord", "maak"]) },
-    ],
-    // model answers shown on the evaluation page (placeholder — API later)
-    solutions: [
-      { thai: "เต่าสีเขียวตัวใหญ่มาก",      en: "A very big green turtle" },
-      { thai: "เต่าตัวนี้ทั้งเขียวทั้งใหญ่", en: "This turtle is both green and big" },
-      { thai: "เต่าเขียวตัวนี้โคตรใหญ่",    en: "This green turtle is crazy big (slang)" },
-    ],
-    tip: "“โคตร” is casual slang — perfect with friends, but swap it for “มาก” in polite or formal settings.",
-  },
-];
 
 // ── Thai Kedmanee keyboard layout ──
 // Each key: code = physical KeyboardEvent.code, n = unshifted char, s = shifted char.
@@ -214,20 +196,39 @@ function useThaiKeyboard({ value, onChange, inputRef, onEnter }) {
   return { onKeyDown, onKeyUp, keyboard };
 }
 
-export default function AlternativeReviewSession({
-  onBack,
-  onNextReview = () => console.log("→ next alternative review prompt (queue advance built later)"),
-  remaining,
-}) {
+export default function AlternativeReviewSession({ onBack, onNextReview = () => {} }) {
   const { user } = useAuth();
   const [dictId, setDictId] = useState(null);
+  const [round, setRound] = useState(0); // bump → fetch the next prompt
+  const { data: prompt, error, reload } = useApi(() => api.get("/alt-reviews/next"), [round]);
+  // The server's count after the latest completion; until then, the prompt's own.
+  const [completedRemaining, setCompletedRemaining] = useState(null);
+  const remaining = completedRemaining ?? prompt?.remaining ?? null;
+  const [saveError, setSaveError] = useState(null);
   // Once the user submits, the evaluation view takes over:
   // { words: [{id, thai, en, category, color}, …] } — every word submitted toward the
   // requirement, in order; recognized ones carry their word-type tag/color, free-typed
   // ones carry category: null. ResultView owns its own "User Synonyms" state
   // separately (see there) — added after the fact, so it's not part of this payload.
   const [result, setResult] = useState(null);
-  const prompt = PROMPTS[0];
+
+  // Results show at once; the server records the attempt (and updates each
+  // word's alt-review accuracy) in the background.
+  const complete = (res) => {
+    setResult(res);
+    setSaveError(null);
+    api.post(`/alt-reviews/${encodeURIComponent(prompt.id)}/complete`, {
+      submissionId: submissionId(),
+      words: res.words.map((w) => w.thai),
+    }).then((r) => setCompletedRemaining(r.remaining), (err) => setSaveError(err.message));
+  };
+
+  if (error?.code === "no_prompts") {
+    return <LoadState error={{ message: "There are no alternative review prompts yet. Check back soon!", status: 404 }} onBack={onBack} />;
+  }
+  if (!prompt || (error && !result)) {
+    return <LoadState error={error} onRetry={reload} onBack={onBack} label="Loading your prompt…" />;
+  }
 
   // The review stays mounted (hidden) while a dictionary subpage is open, so the
   // submitted words survive the round-trip — same pattern as ReviewSession.
@@ -273,16 +274,22 @@ export default function AlternativeReviewSession({
           </div>
         )}
 
+        {saveError && (
+          <p role="alert" className="relative z-10 mx-auto mb-4 max-w-[640px] rounded-xl bg-[#FFF5F5] dark:bg-[#2A1512] px-4 py-2.5 text-center text-[13px] font-semibold text-[#C53030] dark:text-[#FC8181]">
+            Couldn't save this review: {saveError}
+          </p>
+        )}
+
         {/* No going back to edit a submitted attempt — once results are in, the sandbox
             fully unmounts (not just hides), so "Next review" always opens a clean slate. */}
         {!result ? (
-          <SandboxCard key={prompt.id} prompt={prompt} onOpenWord={setDictId} onComplete={setResult} />
+          <SandboxCard key={`${prompt.id}-${round}`} prompt={prompt} onOpenWord={setDictId} onComplete={complete} />
         ) : (
           <ResultView
             prompt={prompt}
             result={result}
             onOpenWord={setDictId}
-            onNext={() => { setResult(null); onNextReview(); }}
+            onNext={() => { setResult(null); setCompletedRemaining(null); setRound((r) => r + 1); onNextReview(); }}
           />
         )}
       </div>
@@ -343,7 +350,7 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
       {/* ── image band ── */}
       <section className="relative bg-[#FBF1CF] dark:bg-[#2A2410] transition-colors duration-300 px-6 py-8 flex items-center justify-center">
         <div className="h-44 sm:h-52" style={{ animation: "float-soft 5.5s ease-in-out infinite" }}>
-          <PromptArt art={prompt.art} />
+          <PromptArt art={prompt.art} imageUrl={prompt.imageUrl} />
         </div>
       </section>
 
@@ -442,7 +449,7 @@ function SandboxCard({ prompt, onOpenWord, onComplete }) {
             {submitted.length > 0 ? (
               <div className="flex flex-col gap-4">
                 {submitted.map((w) => {
-                  const dictValid = !!DICTIONARY[w.id];
+                  const dictValid = hasEntry(w.id);
                   const bg = w.color || "#8A94A0";
                   return (
                     <div
@@ -575,7 +582,7 @@ function ResultView({ prompt, result, onOpenWord, onNext }) {
           </p>
         </div>
         <div className="ml-auto hidden sm:block h-20 shrink-0 opacity-80" aria-hidden="true">
-          <PromptArt art={prompt.art} />
+          <PromptArt art={prompt.art} imageUrl={prompt.imageUrl} />
         </div>
       </div>
 
@@ -594,7 +601,7 @@ function ResultView({ prompt, result, onOpenWord, onNext }) {
             <div className="rounded-2xl bg-[#F7F9FA] dark:bg-[#0F1E35] border-2 border-[#E2E8F0] dark:border-[#243A56] px-6 py-5">
               <div className="flex flex-wrap items-center gap-3">
                 {words.map((w, i) => {
-                  const dictValid = !!DICTIONARY[w.id];
+                  const dictValid = hasEntry(w.id);
                   const bg = w.color || "#8A94A0";
                   return (
                     <button
@@ -839,7 +846,8 @@ function ShiftKey({ active, onPress }) {
 
 /* ─────────────────────────── prompt artwork ─────────────────────────── */
 // Placeholder art registry — swap for <img src={prompt.imageUrl}> when the API serves real images.
-function PromptArt({ art }) {
+function PromptArt({ art, imageUrl }) {
+  if (imageUrl) return <img src={imageUrl} alt="" className="h-full w-auto object-contain" />;
   if (art === "turtle") return <TurtleArt />;
   return null;
 }

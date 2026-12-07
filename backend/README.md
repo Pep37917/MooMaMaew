@@ -13,6 +13,15 @@ python3 -m venv .venv
 .venv/bin/python manage.py runserver
 ```
 
+To see the app with the prototype's sample words (dev only, refuses to run with DEBUG off):
+
+```bash
+.venv/bin/python manage.py seed_prototype
+```
+
+Then run the frontend from the repo root with `npm run dev` (it calls
+`VITE_API_BASE_URL`, default `http://localhost:8000`).
+
 - Admin: http://localhost:8000/admin/
 - API docs: http://localhost:8000/api/docs
 - Tests: `.venv/bin/python manage.py test`

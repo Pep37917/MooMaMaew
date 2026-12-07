@@ -2,7 +2,7 @@ from typing import Optional
 
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from ninja import Query, Router, Schema
+from ninja import Field, Query, Router, Schema
 from ninja.pagination import PaginationBase, paginate
 
 from accounts.auth import jwt_auth
@@ -84,6 +84,7 @@ class ClusterOut(Schema):
     name: str
     icon: str
     pct: int
+    started: bool = Field(description="True once any of its words has been introduced to this learner (unlocks the orb).")
     accent: dict
     wordCount: int
 
@@ -97,6 +98,7 @@ def _cluster(c, progress, with_words=False):
     out = {
         "id": c.slug, "name": c.name, "icon": c.icon,
         "pct": s.cluster_pct(words, progress),
+        "started": any(w.id in progress for w in words),
         "accent": {"from": c.accent_from, "to": c.accent_to, "shadow": c.accent_shadow},
         "wordCount": len(words),
     }
@@ -108,13 +110,13 @@ def _cluster(c, progress, with_words=False):
     return out
 
 
-@router.get("/clusters", response=list[ClusterOut], tags=["clusters"])
+@router.get("/clusters", response=list[ClusterDetailOut], tags=["clusters"])
 def list_clusters(request):
-    """The clusters orb field. `pct` 0 doubles as "not started" in the UI."""
+    """Every cluster with its words and this learner's progress (orb field + word preview)."""
     clusters = list(s.clusters_with_words())
     words = [w for c in clusters for w in c.words.all()]
     progress = s.progress_map(request.auth, words)
-    return [_cluster(c, progress) for c in clusters]
+    return [_cluster(c, progress, with_words=True) for c in clusters]
 
 
 @router.get("/clusters/{cluster_id}", response=ClusterDetailOut, tags=["clusters"])

@@ -37,21 +37,28 @@ export default function AuthModal() {
     return () => window.removeEventListener("keydown", onKey);
   }, [modal.open, closeModal]);
 
-  const submit = (e) => {
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     setError("");
     try {
-      if (view === "signin") {
-        signIn(email, password);
-      } else {
+      if (view === "signup") {
         if (!name.trim()) throw new Error("Please enter your name");
-        if (password.length < 6) throw new Error("Password must be at least 6 characters");
-        signUp(name.trim(), email, password);
+        if (password.length < 8) throw new Error("Password must be at least 8 characters");
       }
+      setBusy(true);
+      if (view === "signin") await signIn(email, password);
+      else await signUp(name.trim(), email, password);
       setSuccess(true);
       setTimeout(closeModal, 1400);
     } catch (err) {
-      setError(err.message);
+      // Server validation lists each problem; show them all, not just "invalid".
+      const details = err.details?.map((d) => d.message).filter(Boolean);
+      setError(details?.length ? details.join(" ") : err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -111,6 +118,14 @@ export default function AuthModal() {
             เรียนภาษาไทยกับเรา · Learn Thai with us
           </div>
         </div>
+
+        {modal.expired && !success && (
+          <div role="status" style={{
+            background: dark ? "rgba(123,199,77,0.12)" : "#F0F9EA", borderRadius: 9, padding: "10px 14px",
+            marginBottom: 16, color: dark ? "#A8E06C" : "#3E7A2E",
+            fontSize: 13, fontFamily: "'Quicksand',sans-serif", fontWeight: 600, textAlign: "center",
+          }}>Your session has expired. Sign in again to pick up where you left off.</div>
+        )}
 
         {/* Tab bar */}
         <div style={{ display: "flex", background: tabBg, borderRadius: 12, padding: 4, marginBottom: 28 }}>
@@ -199,7 +214,8 @@ export default function AuthModal() {
               }}>{error}</div>
             )}
 
-            <button type="submit" style={{
+            <button type="submit" disabled={busy} aria-busy={busy} style={{
+              opacity: busy ? 0.7 : 1,
               background: "linear-gradient(135deg,#7BC74D,#A8E06C)",
               border: "none", borderRadius: 12, color: "#fff",
               fontFamily: "'Nunito',sans-serif", fontWeight: 800, fontSize: 16,
@@ -210,7 +226,7 @@ export default function AuthModal() {
               onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = "0 6px 28px rgba(123,199,77,0.55)"; }}
               onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "0 4px 20px rgba(123,199,77,0.38)"; }}
             >
-              {view === "signin" ? "Sign In" : "Create Account"}
+              {busy ? "Please wait…" : view === "signin" ? "Sign In" : "Create Account"}
             </button>
 
             <p style={{ textAlign: "center", margin: "4px 0 0", fontFamily: "'Quicksand',sans-serif", fontSize: 13, color: muted }}>
