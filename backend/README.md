@@ -45,6 +45,16 @@ template in `docs/import-template/`. The per-learner fields of that schema
 Full reference with try-it-out: `/api/docs`. Word payloads use the exact field
 names of the frontend's `src/data/words.js`.
 
+**Postman**: import the three files in
+[`docs/backend/postman/`](../docs/backend/postman/) (collection + local and
+production environments), fill in `email` / `password` in the environment, run
+**auth → Signup** or **Login** — the tokens are saved for every other request.
+The **manage** folder (editor account) creates, edits and deletes its own test
+cluster and word, so it can run top to bottom without touching real content.
+The collection is generated from the code: after changing an endpoint, run
+`python manage.py export_postman`; a test fails while the committed copy is
+stale, and another runs every request in it against sample data.
+
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /auth/signup`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me` |
@@ -67,6 +77,11 @@ answers "how many recordings do we need?" in distinct syllable + tone pairs
 
 **Auth**: `Authorization: Bearer <access>`. Access tokens last 15 min, refresh
 tokens 30 days; each refresh rotates the refresh token, logout revokes it.
+A refresh token used again more than 30 s after its rotation is treated as
+stolen and ends every session of that account; so does a password change.
+Login is limited per IP (10/min, in Nginx and in Django) and per account (10
+wrong passwords → locked for 15 min). Security review:
+[`docs/backend/security-review.md`](../docs/backend/security-review.md).
 
 **Errors** always look like `{"error": {"status", "code", "message", "details"?}}`.
 Codes: `not_authenticated`, `token_expired` (refresh and retry), `token_invalid`,

@@ -151,6 +151,19 @@ if not DEBUG:
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "django_cache"}}
 
 NINJA_DEFAULT_THROTTLE_RATES = {"auth": "10/min", "anon": "20/min", "user": "600/min"}
+# How many reverse proxies sit in front of gunicorn (1 = Nginx in deploy/). Rate
+# limits then key on the address Nginx saw, not on an X-Forwarded-For header the
+# client can fake. 0 = trust REMOTE_ADDR only (local dev, no proxy).
+NINJA_NUM_PROXIES = int(os.environ.get("NUM_PROXIES", "0"))
+
+# Per-account brute-force guard, on top of the per-IP limit: after this many wrong
+# passwords for one email, logins for it are refused until the window passes.
+LOGIN_FAILURE_LIMIT = int(os.environ.get("LOGIN_FAILURE_LIMIT", "10"))
+LOGIN_FAILURE_WINDOW_SECONDS = int(os.environ.get("LOGIN_FAILURE_WINDOW_SECONDS", "900"))
+# A refresh token used again after this many seconds past its rotation is treated
+# as stolen: every session of that account is ended. (The grace covers two browser
+# tabs refreshing at the same moment.)
+REFRESH_REUSE_GRACE_SECONDS = 30
 
 MAILERS = {
     "default": {

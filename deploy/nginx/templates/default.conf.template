@@ -1,6 +1,11 @@
 # Rendered by the nginx image at start-up; ${API_DOMAIN} comes from deploy/.env.
 upstream api { server api:8000; }
 
+# Brute-force guard for password forms, enforced before requests reach Django
+# (which also limits per IP and per account). 429 when exceeded.
+limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
+limit_req_status 429;
+
 server {
     listen 80;
     server_name ${API_DOMAIN};
@@ -35,6 +40,15 @@ server {
         add_header Access-Control-Allow-Origin "*" always;
         add_header X-Content-Type-Options nosniff always;
         access_log off;
+    }
+
+    # Sign-in forms: the admin login page and the API's login / sign-up.
+    location ~ ^/(admin/login/|api/auth/(login|signup)$) {
+        limit_req zone=login burst=5 nodelay;
+        proxy_pass http://api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     location / {

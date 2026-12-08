@@ -27,6 +27,7 @@ services:
       DB_HOST: db
       DB_PORT: "5432"
       DJANGO_DEBUG: "false"
+      NUM_PROXIES: "1"  # Nginx; rate limits use the client address Nginx saw
     volumes:
       - static:/app/staticfiles
       - media:/app/media
