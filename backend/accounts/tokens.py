@@ -53,9 +53,20 @@ def user_from_access(token):
     return user
 
 
+def revoke_all(user):
+    """End every session of this user (password change, suspected token theft)."""
+    RefreshToken.objects.filter(user=user, revoked_at__isnull=True).update(revoked_at=timezone.now())
+
+
 def _live_refresh(token):
     payload = _decode(token, "refresh")
     record = RefreshToken.objects.select_related("user").filter(jti=payload.get("jti")).first()
+    if record and record.revoked_at:
+        # A rotated token coming back means two parties hold it — one of them
+        # stole it. We can't tell which, so end all of the account's sessions.
+        grace = timedelta(seconds=settings.REFRESH_REUSE_GRACE_SECONDS)
+        if timezone.now() - record.revoked_at > grace:
+            revoke_all(record.user)
     if not record or record.revoked_at or not record.user.is_active:
         raise ApiError(401, "token_invalid", "This session has ended. Please sign in again.")
     return record

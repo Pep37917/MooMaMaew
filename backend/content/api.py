@@ -48,6 +48,19 @@ def list_words(request, filters: Query[WordFilters]):
     return _SummaryList(qs.distinct(), request.auth)
 
 
+class MappedPage:
+    """A queryset the paginator can count and slice; only the requested page is serialized."""
+
+    def __init__(self, qs, serialize):
+        self.qs, self.serialize = qs, serialize
+
+    def count(self):
+        return self.qs.count()
+
+    def __getitem__(self, item):
+        return [self.serialize(w) for w in self.qs[item]]
+
+
 class _SummaryList:
     """Lazily serializes only the requested page, with one progress query per page."""
 

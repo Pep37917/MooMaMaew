@@ -61,7 +61,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     def save(self, *args, **kwargs):
         self.is_staff = self.role in (self.Role.EDITOR, self.Role.ADMIN)
         self.is_superuser = self.role == self.Role.ADMIN
+        password_changed = self.pk is not None and self._password is not None  # set_password() was called
         super().save(*args, **kwargs)
+        if password_changed:  # e.g. an admin reset it: sign the account out everywhere
+            self.refresh_tokens.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
         editors = Group.objects.filter(name=EDITORS_GROUP).first()
         if editors:
             if self.role == self.Role.EDITOR:

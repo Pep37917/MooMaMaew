@@ -319,3 +319,53 @@ class AltReviewTests(ApiTestCase):
         AltPrompt.objects.update(status=Word.Status.DRAFT)
         r = self.call("get", "/alt-reviews/next", token=self.t)
         self.assertEqual((r.status_code, r.json()["error"]["code"]), (404, "no_prompts"))
+
+
+class CategoryFilterTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.t = self.token()
+        food = Cluster.objects.create(slug="food", name="Food")
+        work = Cluster.objects.create(slug="work", name="Work")
+        word("kin", "กิน").clusters.add(food)
+        word("ngan", "งาน").clusters.add(work)
+        word("nam", "น้ำ").clusters.add(food)
+
+    def test_lessons_and_reviews_by_cluster(self):
+        r = self.call("get", "/lessons/next", {"cluster": "food"}, token=self.t).json()
+        self.assertEqual(([w["id"] for w in r["words"]], r["remaining"]), (["kin", "nam"], 2))
+        self.call("post", "/lessons/complete", {"words": ["kin", "ngan", "nam"]}, token=self.t)
+        r = self.call("get", "/reviews/next", {"cluster": "work"}, token=self.t).json()
+        self.assertEqual([w["id"] for w in r["words"]], ["ngan"])
+        r = self.call("get", "/reviews/next", {"cluster": "food", "shuffle": "true"}, token=self.t).json()
+        self.assertEqual(sorted(w["id"] for w in r["words"]), ["kin", "nam"])
+
+    def test_unknown_cluster_is_404(self):
+        r = self.call("get", "/lessons/next", {"cluster": "nope"}, token=self.t)
+        self.assertEqual(r.status_code, 404)
+
+
+class DeleteAccountTests(ApiTestCase):
+    def test_delete_requires_confirmation_and_password(self):
+        pair = self.signup()
+        t = pair["access"]
+        r = self.call("delete", "/auth/me", {"password": PW, "confirm": "nope"}, token=t)
+        self.assertEqual(r.status_code, 422)
+        r = self.call("delete", "/auth/me", {"password": "wrong", "confirm": "DELETE"}, token=t)
+        self.assertEqual((r.status_code, r.json()["error"]["code"]), (403, "wrong_password"))
+        word("kin", "กิน")
+        self.call("post", "/lessons/complete", {"words": ["kin"]}, token=t)
+        r = self.call("delete", "/auth/me", {"password": PW, "confirm": "DELETE"}, token=t)
+        self.assertEqual(r.status_code, 204)
+        self.assertFalse(User.objects.filter(email="learner@example.com").exists())
+        self.assertFalse(WordProgress.objects.exists())
+        # Old tokens die with the account.
+        self.assertEqual(self.call("get", "/auth/me", token=t).status_code, 401)
+        self.assertEqual(self.call("post", "/auth/refresh", {"refresh": pair["refresh"]}).status_code, 401)
+
+    def test_admin_cannot_self_delete(self):
+        self.signup()
+        User.objects.filter(email="learner@example.com").update(role=User.Role.ADMIN)
+        t = self.call("post", "/auth/login", {"email": "learner@example.com", "password": PW}).json()["access"]
+        r = self.call("delete", "/auth/me", {"password": PW, "confirm": "DELETE"}, token=t)
+        self.assertEqual(r.status_code, 403)

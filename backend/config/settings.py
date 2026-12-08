@@ -109,7 +109,15 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+STATIC_ROOT = Path(os.environ.get("STATIC_ROOT", BASE_DIR / "staticfiles"))
+
+# Uploaded audio. Saved on the server's disk and served by Nginx at /media/ in
+# production (Django serves it itself only when DEBUG is on). MEDIA_PUBLIC_URL is
+# the absolute address the frontend uses, since it lives on another origin.
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+MEDIA_PUBLIC_URL = os.environ.get("MEDIA_PUBLIC_URL", "http://localhost:8000/media/")
+DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -126,7 +134,36 @@ JWT_REFRESH_DAYS = int(os.environ.get("JWT_REFRESH_DAYS", "30"))
 LESSON_BATCH_SIZE = int(os.environ.get("LESSON_BATCH_SIZE", "5"))
 ALT_REVIEWS_PER_DAY = int(os.environ.get("ALT_REVIEWS_PER_DAY", "10"))
 
+# ── Production hardening (behind Nginx with HTTPS) ───────────────────────────
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")  # e.g. https://api.moomamaew.com (admin login)
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    SECURE_REDIRECT_EXEMPT = [r"^api/health$"]  # container health check talks plain HTTP
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "same-origin"
+    X_FRAME_OPTIONS = "DENY"
+    # Shared cache so login rate limits hold across all gunicorn workers.
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "django_cache"}}
+
 NINJA_DEFAULT_THROTTLE_RATES = {"auth": "10/min", "anon": "20/min", "user": "600/min"}
+# How many reverse proxies sit in front of gunicorn (1 = Nginx in deploy/). Rate
+# limits then key on the address Nginx saw, not on an X-Forwarded-For header the
+# client can fake. 0 = trust REMOTE_ADDR only (local dev, no proxy).
+NINJA_NUM_PROXIES = int(os.environ.get("NUM_PROXIES", "0"))
+
+# Per-account brute-force guard, on top of the per-IP limit: after this many wrong
+# passwords for one email, logins for it are refused until the window passes.
+LOGIN_FAILURE_LIMIT = int(os.environ.get("LOGIN_FAILURE_LIMIT", "10"))
+LOGIN_FAILURE_WINDOW_SECONDS = int(os.environ.get("LOGIN_FAILURE_WINDOW_SECONDS", "900"))
+# A refresh token used again after this many seconds past its rotation is treated
+# as stolen: every session of that account is ended. (The grace covers two browser
+# tabs refreshing at the same moment.)
+REFRESH_REUSE_GRACE_SECONDS = 30
 
 MAILERS = {
     "default": {

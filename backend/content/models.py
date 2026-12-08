@@ -8,13 +8,23 @@ docs/import-template/.
 """
 import unicodedata
 
+from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
+
+from .validators import validate_audio
 
 slug_validator = RegexValidator(
     r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
     "Lowercase letters, digits and single hyphens only, e.g. tuyen or nam-yen.",
 )
+
+
+def public_media_url(field_file):
+    """Absolute URL for an uploaded file, or None."""
+    if not field_file:
+        return None
+    return settings.MEDIA_PUBLIC_URL.rstrip("/") + "/" + field_file.name
 
 
 class Tone(models.TextChoices):
@@ -81,6 +91,8 @@ class Word(models.Model):
     clusters = models.ManyToManyField(Cluster, related_name="words", blank=True)
     type_tags = models.ManyToManyField(TypeTag, related_name="words", blank=True)
     final_consonant = models.CharField(max_length=2, blank=True, help_text="ตัวสะกด, empty for an open syllable.")
+    audio = models.FileField(upload_to="audio/words/", blank=True, validators=[validate_audio],
+                             help_text="Whole-word pronunciation. mp3/m4a/wav/ogg, max 5 MB.")
 
     # Words this one is built from, in order: ตู้เย็น → ตู้, เย็น.
     # The reverse ("longer words built from this one") is Word.compounds.
@@ -102,6 +114,10 @@ class Word(models.Model):
     @property
     def display_gloss(self):
         return self.gloss or self.definition
+
+    @property
+    def audio_url(self):
+        return public_media_url(self.audio)
 
     def accepted_meanings(self):
         """Same list as the frontend's acceptedMeanings() in words.js."""
@@ -174,7 +190,13 @@ class SyllableAudio(models.Model):
 
     base = models.CharField(max_length=30, help_text="Romanization without tone marks, e.g. dtuu")
     tone = models.CharField(max_length=8, choices=Tone.choices)
-    audio_url = models.URLField(blank=True)
+    file = models.FileField(upload_to="audio/syllables/", blank=True, validators=[validate_audio],
+                            help_text="Upload a recording, or give an external URL below.")
+    audio_url = models.URLField(blank=True, help_text="External recording (used only if no file is uploaded).")
+
+    @property
+    def url(self):
+        return public_media_url(self.file) or self.audio_url or None
 
     class Meta:
         ordering = ["base", "tone"]

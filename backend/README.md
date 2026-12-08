@@ -45,6 +45,16 @@ template in `docs/import-template/`. The per-learner fields of that schema
 Full reference with try-it-out: `/api/docs`. Word payloads use the exact field
 names of the frontend's `src/data/words.js`.
 
+**Postman**: import the three files in
+[`docs/backend/postman/`](../docs/backend/postman/) (collection + local and
+production environments), fill in `email` / `password` in the environment, run
+**auth → Signup** or **Login** — the tokens are saved for every other request.
+The **manage** folder (editor account) creates, edits and deletes its own test
+cluster and word, so it can run top to bottom without touching real content.
+The collection is generated from the code: after changing an endpoint, run
+`python manage.py export_postman`; a test fails while the committed copy is
+stale, and another runs every request in it against sample data.
+
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /auth/signup`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me` |
@@ -55,9 +65,23 @@ names of the frontend's `src/data/words.js`.
 | Alternative review | `GET /alt-reviews/next`, `POST /alt-reviews/{id}/check`, `POST /alt-reviews/{id}/complete` |
 | Learner's own data | `POST/DELETE /words/{id}/synonyms`, `PUT/DELETE /words/{id}/note`, `GET/PUT /me/dictionaries`, `GET /dictionaries` |
 | Dashboard | `GET /dashboard` |
+| Account | `DELETE /auth/me` (`{"password", "confirm": "DELETE"}`) |
+| **Back-office** (editor/admin) | `/manage/clusters`, `/manage/words` (CRUD, drafts included), `/manage/words/{id}/audio`, `/manage/syllable-audio`, `/manage/syllable-audio/plan`, `/manage/import` |
+
+`/lessons/next` and `/reviews/next` take `?cluster=` to study one category; `/reviews/next?shuffle=true` randomizes.
+
+**Audio** uploads (mp3/m4a/wav/ogg/webm, max 5 MB, content-checked) are stored under
+`MEDIA_ROOT` and served by Nginx at `/media/`. `GET /manage/syllable-audio/plan`
+answers "how many recordings do we need?" in distinct syllable + tone pairs
+(`?includeDecoys=true` adds every other tone for the tone quiz).
 
 **Auth**: `Authorization: Bearer <access>`. Access tokens last 15 min, refresh
 tokens 30 days; each refresh rotates the refresh token, logout revokes it.
+A refresh token used again more than 30 s after its rotation is treated as
+stolen and ends every session of that account; so does a password change.
+Login is limited per IP (10/min, in Nginx and in Django) and per account (10
+wrong passwords → locked for 15 min). Security review:
+[`docs/backend/security-review.md`](../docs/backend/security-review.md).
 
 **Errors** always look like `{"error": {"status", "code", "message", "details"?}}`.
 Codes: `not_authenticated`, `token_expired` (refresh and retry), `token_invalid`,
@@ -71,6 +95,16 @@ should load too, so the two implementations cannot drift.
 
 Not served yet (no rules defined): `progressStats`, `milestones`,
 `reviewsTotal.percentile`.
+
+## Database diagram
+
+[`docs/backend/er-diagram.md`](../docs/backend/er-diagram.md), regenerated with
+`python manage.py er_diagram > ../docs/backend/er-diagram.md` after model changes.
+
+## Deployment
+
+Docker Compose (PostgreSQL + gunicorn + Nginx/HTTPS + nightly backups): see
+[`deploy/DEPLOY.md`](../deploy/DEPLOY.md).
 
 ## Importing the word bank
 
