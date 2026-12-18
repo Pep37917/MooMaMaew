@@ -2,11 +2,11 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.test import TestCase
 
-from .models import Dictionary, Word, WordComponent, base_roman
+from .models import Dictionary, Word, WordComponent
 
 
 def make_word(slug, thai, **kw):
-    defaults = {"roman": slug, "tone": "mid", "definition": slug}
+    defaults = {"definition": slug}
     defaults.update(kw)
     return Word.objects.create(slug=slug, thai=thai, **defaults)
 
@@ -20,7 +20,7 @@ class WordTests(TestCase):
         self.assertEqual(make_word("maa", "หมา", definition="dog").display_gloss, "dog")
 
     def test_slug_format_is_validated(self):
-        w = Word(slug="Bad Slug", thai="x", roman="x", tone="mid", definition="x")
+        w = Word(slug="Bad Slug", thai="x", definition="x")
         with self.assertRaises(ValidationError):
             w.full_clean()
 
@@ -38,11 +38,13 @@ class WordTests(TestCase):
             WordComponent.objects.create(compound=w, component=w)
 
 
-class SyllableTests(TestCase):
-    def test_base_roman_strips_tone_marks(self):
-        self.assertEqual(base_roman("dtûu"), "dtuu")
-        self.assertEqual(base_roman("mǎa"), "maa")
-        self.assertEqual(base_roman(" Náam "), "naam")
+    def test_numeric_ids_are_valid(self):
+        Word(slug="101", thai="ไม่", definition="no").full_clean()
+
+    def test_words_keep_import_order(self):
+        for slug in ("2", "10", "1"):
+            make_word(slug, slug)
+        self.assertEqual(list(Word.objects.values_list("slug", flat=True)), ["2", "10", "1"])
 
 
 class DictionaryTests(TestCase):

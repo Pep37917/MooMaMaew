@@ -11,7 +11,7 @@ from django.urls import path
 from .importer import ImportReport, read_xlsx, run_import
 from .models import (
     AltPrompt, AltPromptGroup, AltPromptSolution, Notice,
-    Cluster, Dictionary, Example, Syllable, SyllableAudio, ThaiAlternative, TypeTag, Word, WordComponent,
+    Cluster, Dictionary, Example, ThaiAlternative, TypeTag, Word, WordComponent,
 )
 
 IMPORT_TMP = Path(tempfile.gettempdir()) / "moomamaew-imports"
@@ -27,11 +27,6 @@ class ThaiAlternativeInline(admin.TabularInline):
     extra = 1
 
 
-class SyllableInline(admin.TabularInline):
-    model = Syllable
-    extra = 1
-
-
 class ComponentInline(admin.TabularInline):
     model = WordComponent
     fk_name = "compound"
@@ -42,11 +37,11 @@ class ComponentInline(admin.TabularInline):
 
 @admin.register(Word)
 class WordAdmin(admin.ModelAdmin):
-    list_display = ("slug", "thai", "roman", "tone", "definition", "status", "updated_at")
-    list_filter = ("status", "tone", "clusters", "type_tags")
-    search_fields = ("slug", "thai", "roman", "definition", "gloss")
+    list_display = ("slug", "thai", "definition", "status", "updated_at")
+    list_filter = ("status", "clusters", "type_tags")
+    search_fields = ("=slug", "thai", "definition", "gloss")
     filter_horizontal = ("clusters", "type_tags")
-    inlines = (SyllableInline, ExampleInline, ThaiAlternativeInline, ComponentInline)
+    inlines = (ExampleInline, ThaiAlternativeInline, ComponentInline)
     actions = ("publish", "unpublish")
     change_list_template = "admin/content/word/change_list.html"
 
@@ -105,7 +100,7 @@ class WordAdmin(admin.ModelAdmin):
                 return report
         return run_import(sheets, **kwargs)
     fieldsets = (
-        ("Identity", {"fields": ("slug", "thai", "roman", "tone", "status")}),
+        ("Identity", {"fields": ("slug", "thai", "status", "audio")}),
         ("Meaning", {"fields": ("definition", "gloss", "accepted", "eng_alt", "explanation")}),
         ("Classification", {"fields": ("clusters", "type_tags", "final_consonant")}),
     )
@@ -130,12 +125,6 @@ class ClusterAdmin(admin.ModelAdmin):
 class TypeTagAdmin(admin.ModelAdmin):
     search_fields = ("name",)
 
-
-@admin.register(SyllableAudio)
-class SyllableAudioAdmin(admin.ModelAdmin):
-    list_display = ("base", "tone", "audio_url")
-    list_filter = ("tone",)
-    search_fields = ("base",)
 
 
 @admin.register(Dictionary)

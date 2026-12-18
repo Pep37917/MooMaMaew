@@ -1,19 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { TONES, TONE_BY_ID, shuffle } from "../../utils/tones.js";
-import { acceptedMeanings } from "../../data/words.js";
+import { acceptedMeanings, closestAnswer, lessonMatch } from "../../utils/grading.js";
 import { api, submissionId } from "../../api/client.js";
 
 const nunito = { fontFamily: "'Nunito',sans-serif" };
 const quicksand = { fontFamily: "'Quicksand',sans-serif" };
-
-// Forgiving meaning check — accepts any listed synonym, tolerant of plurals, a
-// leading "the/a", or extra words around the core term ("the forest" → forest).
-function meaningMatches(word, typed) {
-  const nu = typed.trim().toLowerCase().replace(/^(the|a|an)\s+/, "");
-  if (!nu) return false;
-  return acceptedMeanings(word).some((na) => nu === na || nu.includes(na));
-}
 
 /**
  * Batch review — fires after every batch of read words (see VocabularyReadingSession).
@@ -23,16 +14,15 @@ function meaningMatches(word, typed) {
 export default function BatchReview({ words, onDone, onBack }) {
   const { user } = useAuth();
   const [subPhase, setSubPhase] = useState("intro"); // "intro" | "quiz" | "summary"
-  // A word leaves the queue only once it's answered fully correctly — get either part
-  // wrong and it goes to the *back* instead, so it comes around again rather than being
+  // A word leaves the queue only once it's answered correctly — get it wrong and it
+  // goes to the *back* instead, so it comes around again rather than being
   // marked done. `words` (the batch prop) stays the fixed reference list for rendering
   // progress/summary; `queue` is the actual work-remaining order and can outlive a
   // single pass through `words`.
   const [queue, setQueue] = useState(words);
   const [meaning, setMeaning] = useState("");
-  const [tone, setTone] = useState(null);
   const [checked, setChecked] = useState(false);
-  // wordId -> { toneOk, meaningOk } captured on that word's FIRST attempt only — this is
+  // wordId -> { meaningOk } captured on that word's FIRST attempt only — this is
   // what the summary grades on, since by definition every word is eventually correct.
   const [results, setResults] = useState({});
   // wordId -> attempt count, purely for the "took N tries" flavor text below.
@@ -40,42 +30,30 @@ export default function BatchReview({ words, onDone, onBack }) {
 
   const word = queue[0];
   const attemptNumber = word ? (attempts[word.id] ?? 0) + 1 : 1;
-  // Reshuffle on every ATTEMPT, not just every distinct word — otherwise a requeued
-  // word keeps the same button order, letting the user memorize "option 2" instead of
-  // actually learning the tone.
-  const options = useMemo(() => {
-    if (!word) return [];
-    const distractors = shuffle(TONES.filter((t) => t.id !== word.tone)).slice(0, 2);
-    return shuffle([TONE_BY_ID[word.tone], ...distractors]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [word, attemptNumber]);
-  const canCheck = meaning.trim().length > 0 && tone != null;
-  const toneOkNow = word ? tone === word.tone : false;
-  const meaningOkNow = word ? meaningMatches(word, meaning) : false;
-  const fullyCorrectNow = toneOkNow && meaningOkNow;
+  const canCheck = meaning.trim().length > 0;
+  // Forgiving lesson rule (see utils/grading.js): "the forest", "dark forests" and small typos count.
+  const match = word ? lessonMatch(meaning, acceptedMeanings(word)) : null;
+  const meaningOkNow = match !== null;
+  const fullyCorrectNow = meaningOkNow;
   // Cheap enough to precompute so the button can say "See results" a beat early,
   // rather than always reading "Next" right up until the queue actually empties.
   const willFinishQueue = checked && queue.length === 1 && fullyCorrectNow;
-
-  // placeholder — plays that tone's pronunciation once the backend serves audio
-  const playTone = () => {};
 
   const check = useCallback(() => { if (canCheck) setChecked(true); }, [canCheck]);
   const next = useCallback(() => {
     // Logged server-side for the record (the server re-grades it with the same rule).
     // Lesson answers never move the review schedule, so a failed log mustn't block the quiz.
-    api.post("/answers", { submissionId: submissionId(), word: word.id, kind: "lesson", meaning, tone })
+    api.post("/answers", { submissionId: submissionId(), word: word.id, kind: "lesson", meaning })
       .catch(() => {});
-    setResults((r) => (word.id in r ? r : { ...r, [word.id]: { toneOk: toneOkNow, meaningOk: meaningOkNow } }));
+    setResults((r) => (word.id in r ? r : { ...r, [word.id]: { meaningOk: meaningOkNow } }));
     setAttempts((a) => ({ ...a, [word.id]: (a[word.id] ?? 0) + 1 }));
     setQueue((q) => {
       const rest = q.slice(1);
       return fullyCorrectNow ? rest : [...rest, word];
     });
     setMeaning("");
-    setTone(null);
     setChecked(false);
-  }, [word, meaning, tone, toneOkNow, meaningOkNow, fullyCorrectNow]);
+  }, [word, meaning, meaningOkNow, fullyCorrectNow]);
 
   // Queue empties asynchronously (via the setQueue above), so this is what actually
   // hands off to the summary — not `next()` itself, which can't yet know the queue's
@@ -84,24 +62,13 @@ export default function BatchReview({ words, onDone, onBack }) {
     if (subPhase === "quiz" && queue.length === 0) setSubPhase("summary");
   }, [subPhase, queue]);
 
-  // Keyboard-only path: digits 1–3 pick a tone option (matching the numbers shown on
-  // each box) and Enter checks the answer, then advances — works regardless of what's
-  // focused, so a mouse is never required. Re-subscribes every render (via check/next,
+  // Keyboard-only path: Enter checks the answer, then advances — works regardless of
+  // what's focused, so a mouse is never required. Re-subscribes every render (via check/next,
   // which are recreated each render) so the handler always closes over current state.
   useEffect(() => {
     if (subPhase !== "quiz") return;
     const onKeyDown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (!checked && /^[1-9]$/.test(e.key)) {
-        const n = Number(e.key);
-        if (n >= 1 && n <= options.length) {
-          e.preventDefault();
-          const t = options[n - 1];
-          playTone(t);
-          setTone(t.id);
-        }
-        return;
-      }
       if (e.key === "Enter") {
         e.preventDefault();
         checked ? next() : check();
@@ -109,7 +76,7 @@ export default function BatchReview({ words, onDone, onBack }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [subPhase, checked, options, check, next]);
+  }, [subPhase, checked, check, next]);
 
   /* ─────────────────────────── intro banner ─────────────────────────── */
   if (subPhase === "intro") {
@@ -128,7 +95,7 @@ export default function BatchReview({ words, onDone, onBack }) {
               Batch complete!
             </h2>
             <p className="m-0 mt-3 text-[16px] leading-relaxed text-[#5A6A78] dark:text-[#9FB6C0]" style={quicksand}>
-              You just read <b>{words.length} new words</b>. Let&rsquo;s lock them in — pick each tone and type its meaning.
+              You just read <b>{words.length} new words</b>. Let&rsquo;s lock them in — type what each one means.
               Miss one and it&rsquo;ll come right back around, so nothing slips through.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -160,7 +127,7 @@ export default function BatchReview({ words, onDone, onBack }) {
     // Every word is eventually correct by construction (that's the only way out of the
     // queue) — the meaningful number now is how many needed zero retries, i.e. were
     // right the very first time they were asked.
-    const fullCorrect = words.filter((w) => results[w.id]?.toneOk && results[w.id]?.meaningOk).length;
+    const fullCorrect = words.filter((w) => results[w.id]?.meaningOk).length;
     const verdict =
       fullCorrect === words.length ? { icon: "🏆", title: "Perfect batch!" }
       : fullCorrect >= words.length / 2 ? { icon: "🎉", title: "Nicely done!" }
@@ -184,14 +151,14 @@ export default function BatchReview({ words, onDone, onBack }) {
                 {verdict.title}
               </h2>
               <p className="m-0 mt-1 text-[15px] text-[#4A5A64] dark:text-[#A9C4CE]" style={quicksand}>
-                You nailed <b>{fullCorrect}</b> of {words.length} words on the first try — tone and meaning both.
+                You nailed <b>{fullCorrect}</b> of {words.length} words on the first try.
               </p>
             </div>
           </div>
 
           <div className="mt-7 flex flex-col gap-3">
             {words.map((w, i) => {
-              const r = results[w.id] ?? { toneOk: false, meaningOk: false };
+              const r = results[w.id] ?? { meaningOk: false };
               const tries = attempts[w.id] ?? 1;
               return (
                 <div
@@ -207,7 +174,6 @@ export default function BatchReview({ words, onDone, onBack }) {
                     </span>
                   )}
                   <div className="ml-auto flex items-center gap-2 shrink-0">
-                    <Mark ok={r.toneOk} label="Tone" />
                     <Mark ok={r.meaningOk} label="Meaning" />
                   </div>
                 </div>
@@ -275,54 +241,8 @@ export default function BatchReview({ words, onDone, onBack }) {
           </span>
         </div>
 
-        {/* tone */}
-        <div className="mt-8 mb-3 flex items-baseline gap-2">
-          <h3 className="m-0 text-[17px] font-black text-[#1B2A3A] dark:text-[#F0F6FC]" style={nunito}>
-            Which tone is this?
-          </h3>
-          <span className="text-[12px] italic text-[#8A94A0] dark:text-[#7A8CA0]" style={quicksand}>
-            tap, or press 1–{options.length}
-          </span>
-        </div>
-        <div className="grid grid-cols-3 gap-2.5">
-          {options.map((t, i) => {
-            const selected = tone === t.id;
-            const isRight = checked && t.id === word.tone;
-            const isWrongPick = checked && selected && t.id !== word.tone;
-            let cls;
-            if (isRight) cls = "bg-[#EAF6E1] dark:bg-[#16260E] border-[#7BC74D] text-[#3E7A2E] dark:text-[#A8E06C]";
-            else if (isWrongPick) cls = "bg-[#FDECEC] dark:bg-[#2E1416] border-[#F06A6A] text-[#C23B3B] dark:text-[#F0A0A0]";
-            else if (selected) cls = "bg-[#F1F8E2] dark:bg-[#16260E] border-[#7BC74D] text-[#3E7A2E] dark:text-[#A8E06C]";
-            else cls = "bg-white dark:bg-[#0F1E35] border-[#E2E8F0] dark:border-[#243A56] text-[#5A6A70] dark:text-[#9FB6C0] hover:border-[#B7DE92] dark:hover:border-[#3C5A2A]";
-            return (
-              <button
-                key={t.id}
-                onClick={() => { if (!checked) { playTone(t); setTone(t.id); } }}
-                disabled={checked}
-                aria-pressed={selected}
-                aria-label={`${i + 1}: ${t.label} tone`}
-                className={`relative flex items-center justify-center rounded-2xl border-2 px-1 py-6 cursor-pointer transition-colors duration-150 disabled:cursor-default ${cls}`}
-              >
-                <span
-                  aria-hidden="true"
-                  className="absolute top-2 left-2.5 text-[13px] font-black leading-none opacity-70"
-                  style={nunito}
-                >
-                  {i + 1}
-                </span>
-                <SpeakerIcon className="w-6 h-6" />
-              </button>
-            );
-          })}
-        </div>
-        {checked && !toneOkNow && (
-          <p className="mt-2.5 text-[13px] font-bold text-[#C23B3B] dark:text-[#F0A0A0]" style={quicksand}>
-            Correct tone: {TONE_BY_ID[word.tone].label} ({TONE_BY_ID[word.tone].thai})
-          </p>
-        )}
-
         {/* meaning */}
-        <h3 className="mt-7 mb-3 text-[17px] font-black text-[#1B2A3A] dark:text-[#F0F6FC]" style={nunito}>
+        <h3 className="mt-8 mb-3 text-[17px] font-black text-[#1B2A3A] dark:text-[#F0F6FC]" style={nunito}>
           What does it mean?
         </h3>
         <input
@@ -347,6 +267,7 @@ export default function BatchReview({ words, onDone, onBack }) {
             {meaningOkNow ? (
               <p className="mt-2.5 text-[13px] font-bold text-[#3E7A2E] dark:text-[#A8E06C]" style={quicksand}>
                 Nice — that&rsquo;s “{word.en}”.
+                {match === "typo" && <> Watch the spelling: <b>{closestAnswer(meaning, acceptedMeanings(word))}</b>.</>}
               </p>
             ) : (
               <p className="mt-2.5 text-[13px] font-bold text-[#C23B3B] dark:text-[#F0A0A0]" style={quicksand}>
@@ -444,13 +365,3 @@ function HomeIcon({ className }) {
     </svg>
   );
 }
-
-function SpeakerIcon({ className }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
-      <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" />
-      <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-

@@ -11,7 +11,7 @@ from django.test import TestCase, override_settings
 from accounts.models import User
 from accounts.tokens import issue_pair
 
-from .models import Cluster, SyllableAudio, Word, WordComponent
+from .models import Cluster, Word, WordComponent
 from .tests_importer import TEMPLATE
 
 MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 200
@@ -21,11 +21,10 @@ TMP_MEDIA = tempfile.mkdtemp(prefix="mmm-test-media-")
 
 def word_body(slug="tuyen", **kw):
     body = {
-        "id": slug, "thai": "ตู้เย็น", "roman": "dtûu-yen", "tone": "falling", "definition": "fridge",
+        "id": slug, "thai": "ตู้เย็น", "definition": "fridge",
         "en": "fridge, refrigerator", "accepted": ["refrigerator", " refrigerator ", ""], "clusters": ["general"],
         "typeTags": ["Noun"], "examples": [{"thai": "ช่วยปิดตู้เย็นด้วย", "en": "Please close the fridge"}],
         "thaiAlt": [{"thai": "ตู้แช่", "en": "chiller"}],
-        "syllables": [{"thai": "ตู้", "roman": "dtûu", "tone": "falling"}, {"thai": "เย็น", "roman": "yen", "tone": "mid"}],
         "status": "published",
     }
     body.update(kw)
@@ -69,17 +68,16 @@ class ManageApiTests(TestCase):
         self.assertFalse(Cluster.objects.filter(slug="food").exists())
 
     def test_word_create_read_update(self):
-        Word.objects.create(slug="tu", thai="ตู้", roman="dtûu", tone="falling", definition="cabinet")
+        Word.objects.create(slug="tu", thai="ตู้", definition="cabinet")
         r = self.call("post", "/words", word_body(components=["tu"]))
         self.assertEqual(r.status_code, 201, r.content)
         w = r.json()
         self.assertEqual(w["accepted"], ["refrigerator"])  # trimmed, blanks and duplicates dropped
         self.assertEqual(w["components"], ["tu"])
-        self.assertEqual(len(w["syllables"]), 2)
         # PUT replaces children
-        r = self.call("put", "/words/tuyen", word_body(examples=[], syllables=[], components=[], status="draft"))
+        r = self.call("put", "/words/tuyen", word_body(examples=[], components=[], status="draft"))
         w = r.json()
-        self.assertEqual((w["examples"], w["syllables"], w["components"], w["status"]), ([], [], [], "draft"))
+        self.assertEqual((w["examples"], w["components"], w["status"]), ([], [], "draft"))
         self.assertEqual(self.call("put", "/words/tuyen", word_body(id="renamed")).status_code, 422)
         rows = self.call("get", "/words?status=draft").json()
         self.assertEqual([x["id"] for x in rows["items"]], ["tu", "tuyen"])  # `tu` was created as a draft
@@ -93,7 +91,7 @@ class ManageApiTests(TestCase):
             (word_body(components=["tuyen"]), "components"),
             (word_body(components=["ghost"]), "components"),
             (word_body(id="Bad Id"), "id"),
-            (word_body(tone="squeaky"), "tone"),
+            (word_body(definition=""), "definition"),
         ]:
             r = self.call("post", "/words", body)
             self.assertEqual(r.status_code, 422, (field, r.content))
@@ -129,29 +127,13 @@ class ManageApiTests(TestCase):
             r = self.call("post", "/words/tuyen/audio", {"file": SimpleUploadedFile(name, data)}, multipart=True)
             self.assertEqual(r.status_code, 422, name)
 
-    def test_syllable_audio_and_plan(self):
-        self.call("post", "/words", word_body())
-        plan = self.call("get", "/syllable-audio/plan").json()
-        self.assertEqual((plan["distinctSyllables"], plan["needed"], plan["recorded"]), (2, 2, 0))
-        self.assertEqual(self.call("get", "/syllable-audio/plan?includeDecoys=true").json()["needed"], 10)
-        r = self.call("post", "/syllable-audio",
-                      {"base": "dtûu", "tone": "falling", "file": SimpleUploadedFile("dtuu.mp3", MP3)}, multipart=True)
-        self.assertEqual((r.status_code, r.json()["base"]), (200, "dtuu"))
-        self.assertEqual(SyllableAudio.objects.get().base, "dtuu")
-        plan = self.call("get", "/syllable-audio/plan").json()
-        self.assertEqual((plan["recorded"], plan["missing"]), (1, 1))
-        # The learner-facing word now carries the syllable's audio.
-        learner_token = issue_pair(self.learner)["access"]
-        w = self.client.get("/api/words/tuyen", HTTP_AUTHORIZATION=f"Bearer {learner_token}").json()
-        self.assertTrue(w["syllables"][0]["audioUrl"].endswith(".mp3"))
-
     def test_excel_import_dry_run_then_apply(self):
         data = TEMPLATE.read_bytes()
         r = self.call("post", "/import", {"file": SimpleUploadedFile("t.xlsx", data)}, multipart=True).json()
-        self.assertEqual((r["ok"], r["applied"], r["created"]["Words"]), (True, False, 4))
-        self.assertFalse(Word.objects.filter(slug="kin").exists())
+        self.assertEqual((r["ok"], r["applied"], r["created"]["Words"]), (True, False, 6))
+        self.assertFalse(Word.objects.filter(slug="904").exists())
         r = self.call("post", "/import", {"file": SimpleUploadedFile("t.xlsx", data), "dryRun": "false"}, multipart=True).json()
         self.assertTrue(r["applied"])
-        self.assertTrue(Word.objects.filter(slug="kin").exists())
+        self.assertTrue(Word.objects.filter(slug="904").exists())
         bad = self.call("post", "/import", {"file": SimpleUploadedFile("t.csv", io.BytesIO(b"x").read())}, multipart=True)
         self.assertEqual(bad.status_code, 422)

@@ -8,8 +8,10 @@ Rules
 - All or nothing: if any row has an error, nothing is written.
 - Words and clusters are matched by id (slug): new ones are created, existing
   ones updated. Words absent from the file are left untouched (never deleted).
-- For each word in the file, its examples, Thai alternatives, syllables and
-  components are REPLACED by what the file lists for it.
+- For each word in the file, its examples, Thai alternatives and components
+  are REPLACED by what the file lists for it.
+- Meanings come in three columns (meaning_1 required, 2 and 3 optional) instead
+  of a "|" list; meaning_1 is the one shown, all three are accepted answers.
 - New words are created as draft unless publish=True; existing words keep
   their status.
 """
@@ -20,23 +22,24 @@ from pathlib import Path
 
 from django.db import transaction
 
-from .models import (
-    Cluster, Example, Syllable, ThaiAlternative, Tone, TypeTag, Word, WordComponent,
-)
+from .models import Cluster, Example, ThaiAlternative, TypeTag, Word, WordComponent
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-TONES = set(Tone.values)
+MEANINGS = ("meaning_1", "meaning_2", "meaning_3")
+CHILD_SHEETS = ("Examples", "ThaiAlternatives")
+# Columns only the first template had; seeing one means the file is outdated.
+OLD_TEMPLATE_COLUMNS = {"roman", "tone", "definition", "accepted", "en"}
 
 # sheet -> (required columns, optional columns). Must match the template.
 SCHEMA = {
     "Clusters": (["id", "name"], ["icon"]),
     "Words": (
-        ["id", "thai", "roman", "tone", "definition", "clusters"],
-        ["en", "accepted", "eng_alt", "explanation", "type_tags", "final_consonant", "components"],
+        ["id", "thai", "meaning_1", "clusters"],
+        ["meaning_2", "meaning_3", "eng_alt", "explanation", "type_tags", "final_consonant", "components"],
     ),
-    "Examples": (["word_id", "thai", "en"], []),
-    "ThaiAlternatives": (["word_id", "thai"], ["en"]),
-    "Syllables": (["word_id", "position", "syllable_thai", "roman", "tone"], []),
+    # word_thai is a reading aid only (word ids are numbers): checked, never stored.
+    "Examples": (["word_id", "thai", "en"], ["word_thai"]),
+    "ThaiAlternatives": (["word_id", "thai"], ["en", "word_thai"]),
 }
 REQUIRED_SHEETS = ("Words",)
 
@@ -149,6 +152,10 @@ def _validate(sheets, report):
     for name in REQUIRED_SHEETS:
         if name not in sheets:
             report.error(name, None, None, "Sheet is missing.")
+    if OLD_TEMPLATE_COLUMNS & set(sheets.get("Words", ((), []))[0]):
+        report.error("Words", 1, None, "This file uses the old template (with roman/tone/definition columns). "
+                                       "Download the new template and copy the words into it.")
+        return
     for name, (header, _) in sheets.items():
         required, optional = SCHEMA[name]
         for col in required:
@@ -190,8 +197,9 @@ def _validate(sheets, report):
             report.error("Words", rownum, "id", f"Duplicate id '{slug}' (also on row {file_words[slug]}).")
         elif slug:
             file_words[slug] = rownum
-        if row.get("tone") and row["tone"] not in TONES:
-            report.error("Words", rownum, "tone", f"'{row['tone']}' must be one of {', '.join(Tone.values)}.")
+        for col in MEANINGS:
+            if "|" in row.get(col, ""):
+                report.error("Words", rownum, col, "One meaning per column; put the next one in the next meaning column.")
         for c in split_list(row.get("clusters", "")):
             if c not in known_clusters:
                 report.error("Words", rownum, "clusters", f"Unknown cluster '{c}'. Add it to the Clusters sheet.")
@@ -200,7 +208,7 @@ def _validate(sheets, report):
                 report.error("Words", rownum, "type_tags", f"Unknown type tag '{t}'. Allowed: {', '.join(sorted(known_tags))}.")
         if len(row.get("final_consonant", "")) > 2:
             report.error("Words", rownum, "final_consonant", "Must be a single Thai consonant.")
-        for field_name, limit in (("thai", 100), ("roman", 120), ("definition", 120), ("en", 200)):
+        for field_name, limit in (("thai", 100), *((m, 120) for m in MEANINGS)):
             if len(row.get(field_name, "")) > limit:
                 report.error("Words", rownum, field_name, f"Longer than {limit} characters.")
 
@@ -213,24 +221,17 @@ def _validate(sheets, report):
                 report.error("Words", rownum, "components", f"Unknown word id '{c}'. Add that word too.")
 
     # Child sheets: word_id must be a word in this file (that's what gets replaced).
-    for sheet in ("Examples", "ThaiAlternatives", "Syllables"):
-        seen_positions = {}
+    # word_thai, when filled in, must be that word — catches a mistyped number.
+    thai_by_id = {row.get("id"): row.get("thai", "") for _, row in sheets["Words"][1]}
+    for sheet in CHILD_SHEETS:
         for rownum, row in sheets.get(sheet, ((), []))[1]:
             require(sheet, rownum, row, SCHEMA[sheet][0])
             wid = row.get("word_id", "")
             if wid and wid not in file_words:
                 report.error(sheet, rownum, "word_id", f"'{wid}' is not an id in the Words sheet of this file.")
-            if sheet == "Syllables":
-                pos = row.get("position", "")
-                if pos and not (pos.isdigit() and 1 <= int(pos) <= 20):
-                    report.error(sheet, rownum, "position", "Must be a whole number from 1 to 20.")
-                elif pos:
-                    key = (wid, int(pos))
-                    if key in seen_positions:
-                        report.error(sheet, rownum, "position", f"Position {pos} for '{wid}' is repeated (row {seen_positions[key]}).")
-                    seen_positions[key] = rownum
-                if row.get("tone") and row["tone"] not in TONES:
-                    report.error(sheet, rownum, "tone", f"'{row['tone']}' must be one of {', '.join(Tone.values)}.")
+            elif wid and row.get("word_thai") and row["word_thai"] != thai_by_id[wid]:
+                report.error(sheet, rownum, "word_thai",
+                             f"Word {wid} is '{thai_by_id[wid]}', not '{row['word_thai']}'. Check the word_id.")
 
 
 # ── apply ────────────────────────────────────────────────────────────────────
@@ -251,10 +252,14 @@ def _apply(sheets, report, publish):
     tags = {t.name: t for t in TypeTag.objects.all()}
     words = {}
     for _, row in sheets["Words"][1]:
+        meanings = []
+        for col in MEANINGS:
+            m = row.get(col, "")
+            if m and m.lower() not in (x.lower() for x in meanings):
+                meanings.append(m)
         defaults = {
-            "thai": row["thai"], "roman": row["roman"], "tone": row["tone"],
-            "definition": row["definition"], "gloss": row.get("en", ""),
-            "accepted": split_list(row.get("accepted", "")), "eng_alt": split_list(row.get("eng_alt", "")),
+            "thai": row["thai"], "definition": meanings[0], "gloss": "", "accepted": meanings[1:],
+            "eng_alt": split_list(row.get("eng_alt", "")),
             "explanation": row.get("explanation", ""), "final_consonant": row.get("final_consonant", ""),
         }
         word, created = Word.objects.get_or_create(slug=row["id"], defaults=defaults)
@@ -284,7 +289,6 @@ def _apply(sheets, report, publish):
     builders = {
         "Examples": (Example, lambda w, r: Example(word=w, thai=r["thai"], en=r["en"])),
         "ThaiAlternatives": (ThaiAlternative, lambda w, r: ThaiAlternative(word=w, thai=r["thai"], en=r.get("en", ""))),
-        "Syllables": (Syllable, lambda w, r: Syllable(word=w, thai=r["syllable_thai"], roman=r["roman"], tone=r["tone"])),
     }
     for sheet, (model, build) in builders.items():
         if sheet not in sheets:
@@ -294,11 +298,8 @@ def _apply(sheets, report, publish):
         objs = []
         for _, row in sheets[sheet][1]:
             obj = build(words[row["word_id"]], row)
-            if sheet == "Syllables":
-                obj.position = int(row["position"])
-            else:
-                counters[row["word_id"]] = counters.get(row["word_id"], 0) + 1
-                obj.position = counters[row["word_id"]]
+            counters[row["word_id"]] = counters.get(row["word_id"], 0) + 1
+            obj.position = counters[row["word_id"]]
             objs.append(obj)
         model.objects.bulk_create(objs)
         report.created[sheet] = len(objs)
@@ -311,7 +312,7 @@ def _preview_counts(sheets, report):
         _count(report, "Clusters", row["id"] not in existing_clusters)
     for _, row in sheets["Words"][1]:
         _count(report, "Words", row["id"] not in existing_words)
-    for sheet in ("Examples", "ThaiAlternatives", "Syllables"):
+    for sheet in CHILD_SHEETS:
         if sheet in sheets:
             report.created[sheet] = len(sheets[sheet][1])
 

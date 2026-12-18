@@ -9,7 +9,7 @@ from openpyxl import Workbook
 from accounts.models import User
 
 from .importer import SCHEMA, read_xlsx, run_import, split_list
-from .models import Cluster, Example, Syllable, ThaiAlternative, Word
+from .models import Cluster, Example, ThaiAlternative, Word
 
 TEMPLATE = Path(__file__).resolve().parents[2] / "docs" / "import-template" / "MooMaMaew-word-import-template.xlsx"
 
@@ -17,20 +17,20 @@ WORD_HEADER = SCHEMA["Words"][0] + SCHEMA["Words"][1]
 
 
 def word_row(slug, thai, **kw):
-    row = {"id": slug, "thai": thai, "roman": slug, "tone": "mid", "definition": slug, "clusters": "general"}
+    row = {"id": slug, "thai": thai, "meaning_1": slug, "clusters": "general"}
     row.update(kw)
     return [row.get(h, "") for h in WORD_HEADER]
 
 
-def workbook(words=(), clusters=(("general", "General", "🧩"),), examples=(), alts=(), syllables=()):
+def workbook(words=(), clusters=(("general", "General", "🧩"),), examples=(), alts=(),
+             example_header=("word_id", "thai", "en")):
     wb = Workbook()
     wb.remove(wb.active)
     data = {
         "Clusters": (["id", "name", "icon"], clusters),
         "Words": (WORD_HEADER, words),
-        "Examples": (["word_id", "thai", "en"], examples),
+        "Examples": (list(example_header), examples),
         "ThaiAlternatives": (["word_id", "thai", "en"], alts),
-        "Syllables": (["word_id", "position", "syllable_thai", "roman", "tone"], syllables),
     }
     for name, (header, rows) in data.items():
         ws = wb.create_sheet(name)
@@ -57,27 +57,59 @@ class ImportTests(TestCase):
     def test_creates_everything_as_draft(self):
         r = run_import(sheets_of(
             words=[word_row("tu", "ตู้"), word_row("yen", "เย็น"),
-                   word_row("tuyen", "ตู้เย็น", accepted="refrigerator | the fridge", type_tags="Noun | Common Use",
-                            components="tu | yen")],
+                   word_row("tuyen", "ตู้เย็น", meaning_1="fridge", meaning_2="refrigerator", meaning_3="the fridge",
+                            type_tags="Noun | Common Use", components="tu | yen")],
             examples=[("tuyen", "ช่วยปิดตู้เย็นด้วย", "Please close the fridge"), ("tuyen", "ตู้เย็นเสีย", "Broken")],
             alts=[("tuyen", "ตู้แช่", "chiller")],
-            syllables=[("tuyen", 1, "ตู้", "dtûu", "falling"), ("tuyen", 2, "เย็น", "yen", "mid")],
         ))
         self.assertTrue(r.ok, r.as_text())
         w = Word.objects.get(slug="tuyen")
         self.assertEqual(w.status, Word.Status.DRAFT)
+        self.assertEqual(w.definition, "fridge")
         self.assertEqual(w.accepted, ["refrigerator", "the fridge"])
+        self.assertEqual(w.accepted_meanings(), ["fridge", "refrigerator", "the fridge"])
         self.assertEqual(sorted(w.type_tags.values_list("name", flat=True)), ["Common Use", "Noun"])
         self.assertEqual([c.slug for c in w.components.order_by("compound_links__position")], ["tu", "yen"])
         self.assertEqual([e.position for e in w.examples.all()], [1, 2])
         self.assertEqual(w.thai_alternatives.get().en, "chiller")
-        self.assertEqual([s.thai for s in w.syllables.all()], ["ตู้", "เย็น"])
+
+    def test_numeric_ids_like_mai_and_mai(self):
+        # ไม่ and ไม้ would both be "mai" as romanized ids; numbers keep them apart.
+        r = run_import(sheets_of(words=[word_row(1, "ไม่", meaning_1="no"), word_row(2, "ไม้", meaning_1="wood")],
+                                 examples=[(2, "โต๊ะไม้", "a wooden table")]))
+        self.assertTrue(r.ok, r.as_text())
+        self.assertEqual(Word.objects.get(slug="2").thai, "ไม้")
+        self.assertEqual(Example.objects.get().word.slug, "2")
+
+    def test_only_meaning_1_is_required_and_duplicates_collapse(self):
+        r = run_import(sheets_of(words=[word_row("a", "ก", meaning_1="Chicken", meaning_2="", meaning_3="chicken")]))
+        self.assertTrue(r.ok, r.as_text())
+        self.assertEqual((Word.objects.get().definition, Word.objects.get().accepted), ("Chicken", []))
+
+    def test_word_thai_catches_a_mistyped_number(self):
+        header = ("word_id", "word_thai", "thai", "en")
+        ok = run_import(sheets_of(words=[word_row(1, "ไม่"), word_row(2, "ไม้")], example_header=header,
+                                  examples=[(2, "ไม้", "โต๊ะไม้", "a wooden table")]))
+        self.assertTrue(ok.ok, ok.as_text())
+        bad = run_import(sheets_of(words=[word_row(1, "ไม่"), word_row(2, "ไม้")], example_header=header,
+                                   examples=[(1, "ไม้", "โต๊ะไม้", "a wooden table")]))
+        self.assertIn("Word 1 is 'ไม่', not 'ไม้'", bad.as_text())
+
+    def test_old_template_is_recognised(self):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Words"
+        ws.append(["id", "thai", "roman", "tone", "definition", "clusters"])
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        self.assertIn("old template", run_import(read_xlsx(buf)).as_text())
 
     def test_reimport_updates_and_replaces_children(self):
-        run_import(sheets_of(words=[word_row("nam", "น้ำ", definition="water")],
+        run_import(sheets_of(words=[word_row("nam", "น้ำ", meaning_1="water")],
                              examples=[("nam", "a", "A"), ("nam", "b", "B")]))
         Word.objects.filter(slug="nam").update(status=Word.Status.PUBLISHED)
-        r = run_import(sheets_of(words=[word_row("nam", "น้ำ", definition="h2o")], examples=[("nam", "c", "C")]))
+        r = run_import(sheets_of(words=[word_row("nam", "น้ำ", meaning_1="h2o")], examples=[("nam", "c", "C")]))
         self.assertTrue(r.ok, r.as_text())
         w = Word.objects.get(slug="nam")
         self.assertEqual(w.definition, "h2o")
@@ -111,21 +143,20 @@ class ImportTests(TestCase):
         r = run_import(sheets_of(
             words=[
                 word_row("dup", "ก"), word_row("dup", "ข"),
-                word_row("t", "ค", tone="squeaky"),
+                word_row("t", "ค", meaning_2="water | h2o"),
                 word_row("c", "ง", clusters="nope"),
                 word_row("g", "จ", type_tags="Pronoun"),
                 word_row("s", "ฉ", components="s"),
                 word_row("m", "ช", components="missing"),
-                word_row("e", "", definition=""),
+                word_row("e", "", meaning_1=""),
             ],
             examples=[("ghost", "x", "X")],
-            syllables=[("t", "one", "ก", "k", "mid"), ("t", 1, "ก", "k", "mid"), ("t", 1, "ก", "k", "mid")],
         ))
         text = r.as_text()
-        for expected in ["Duplicate id 'dup'", "'squeaky' must be one of", "Unknown cluster 'nope'",
+        for expected in ["Duplicate id 'dup'", "[meaning_2]: One meaning per column", "Unknown cluster 'nope'",
                          "Unknown type tag 'Pronoun'", "cannot be its own component", "Unknown word id 'missing'",
-                         "[thai]: Required value is empty", "[definition]: Required value is empty",
-                         "'ghost' is not an id", "whole number from 1 to 20", "Position 1 for 't' is repeated"]:
+                         "[thai]: Required value is empty", "[meaning_1]: Required value is empty",
+                         "'ghost' is not an id"]:
             self.assertIn(expected, text)
 
     def test_missing_and_unknown_columns(self):
@@ -137,16 +168,15 @@ class ImportTests(TestCase):
         wb.save(buf)
         buf.seek(0)
         text = run_import(read_xlsx(buf)).as_text()
-        self.assertIn("[roman]: Required column is missing", text)
+        self.assertIn("[meaning_1]: Required column is missing", text)
         self.assertIn("[colour]: Unknown column", text)
 
     def test_shipped_template_imports_cleanly(self):
         with TEMPLATE.open("rb") as fh:
             r = run_import(read_xlsx(fh))
         self.assertTrue(r.ok, r.as_text())
-        self.assertEqual(Word.objects.count(), 4)
+        self.assertEqual(Word.objects.count(), 6)
         self.assertEqual(Cluster.objects.count(), 6)
-        self.assertEqual(Syllable.objects.count(), 3)
         self.assertEqual(ThaiAlternative.objects.count(), 3)
 
 
@@ -154,7 +184,7 @@ class CommandTests(TestCase):
     def test_command_imports_template(self):
         out = io.StringIO()
         call_command("import_words", str(TEMPLATE), "--dry-run", stdout=out)
-        self.assertIn("Would import Words: 4 new", out.getvalue())
+        self.assertIn("Would import Words: 6 new", out.getvalue())
         self.assertFalse(Word.objects.exists())
 
     def test_command_fails_on_errors(self):

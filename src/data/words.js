@@ -356,11 +356,10 @@ export const WORDS = Object.fromEntries(
 export const wordsByIds = (ids) => ids.map((id) => WORDS[id]).filter(Boolean);
 
 /**
- * Everything a quiz will accept as the English meaning, lowercased —
- * the primary definition plus any listed alternatives.
+ * Everything a quiz will accept as the English meaning, lowercased — the primary
+ * definition, any listed alternatives and the learner's own synonyms.
  */
-export const acceptedMeanings = (word) =>
-  [word.definition, ...word.accepted].filter(Boolean).map((s) => s.trim().toLowerCase());
+export { acceptedMeanings } from "../utils/grading.js";
 
 /** Flat tag labels for compact chip rows (cluster names + part-of-speech tags). */
 export const tagLabels = (word) => [...word.clusterTags.map((t) => t.label), ...word.typeTags];

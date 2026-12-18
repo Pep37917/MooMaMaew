@@ -50,7 +50,7 @@ class Command(BaseCommand):
         words = {}
         for w in data["words"]:
             obj, _ = Word.objects.update_or_create(slug=w["id"], defaults={
-                "thai": w["thai"], "roman": w["roman"], "tone": w["tone"], "definition": w["definition"],
+                "thai": w["thai"], "definition": w["definition"],
                 "gloss": w["en"], "accepted": w["accepted"], "eng_alt": w["engAlt"],
                 "explanation": w["explanation"], "final_consonant": w["finalConsonant"] or "", "status": PUBLISHED,
             })
@@ -64,12 +64,11 @@ class Command(BaseCommand):
                                                  for i, a in enumerate(w["thaiAlt"], 1)])
             words[obj.slug] = obj
 
-        # Cluster word gardens: words that only exist as cluster tiles (no roman/tone
-        # in the prototype). Their roman is left blank and tone defaulted to mid.
+        # Cluster word gardens: words that only exist as cluster tiles in the prototype.
         for c in data["clusters"]:
             for cw in c["words"]:
                 obj, created = Word.objects.get_or_create(slug=f"{c['id']}-{cw['id']}", defaults={
-                    "thai": cw["thai"], "roman": "", "tone": "mid", "definition": cw["en"], "status": PUBLISHED,
+                    "thai": cw["thai"], "definition": cw["en"], "status": PUBLISHED,
                 })
                 obj.clusters.add(clusters[c["id"]])
 

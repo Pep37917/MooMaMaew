@@ -13,7 +13,7 @@
       <h2>Check passed{% if filename %}: {{ filename }}{% endif %}</h2>
       <pre style="background:var(--darkened-bg);padding:12px">{{ report.as_text }}</pre>
       <p>Words not in this file are left as they are. For each word in the file, its examples,
-         Thai alternatives, syllables and components are replaced by the file's.</p>
+         Thai alternatives and components are replaced by the file's.</p>
       <form method="post">{% csrf_token %}
         <input type="hidden" name="token" value="{{ token }}">
         <p><label><input type="checkbox" name="publish"> Publish new words straight away (otherwise they start as Draft)</label></p>

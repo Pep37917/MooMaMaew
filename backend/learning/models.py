@@ -18,12 +18,11 @@ class WordProgress(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="progress")
     word = models.ForeignKey(Word, on_delete=models.CASCADE, related_name="progress")
 
-    # Scheduling — the source of truth for mastery.
-    interval_days = models.FloatField(default=0)
-    ease = models.FloatField(default=srs.STARTING_EASE)
-    reps = models.PositiveIntegerField(default=0, help_text="Consecutive correct answers counted by the scheduler.")
-    lapses = models.PositiveIntegerField(default=0, help_text="Times answered wrong after being learned.")
-    due_at = models.DateTimeField(default=timezone.now, db_index=True)
+    # Mastery stage 0–5 (see srs.py): +1 per correct review, −1 per wrong one.
+    stage = models.PositiveSmallIntegerField(default=0, help_text="0–5; shown as stage × 20 %. 5 = Sunset.")
+    lapses = models.PositiveIntegerField(default=0, help_text="Times a review knocked the word down a stage.")
+    due_at = models.DateTimeField(default=timezone.now, null=True, blank=True, db_index=True,
+                                  help_text="Next review. Empty once the word reaches Sunset.")
     last_reviewed_at = models.DateTimeField(null=True, blank=True)
 
     # Accuracy shown on the word page (frontend `stats`), kept as raw counts.
@@ -44,7 +43,7 @@ class WordProgress(models.Model):
 
     @property
     def pct(self):
-        return srs.mastery_pct(self.interval_days, self.reps)
+        return srs.mastery_pct(self.stage)
 
     @staticmethod
     def _rate(correct, attempts):
@@ -60,14 +59,12 @@ class WordProgress(models.Model):
 
     def record_answer(self, correct, now=None):
         now = now or timezone.now()
-        was_learned = self.reps > 0
-        self.interval_days, self.ease, self.reps = srs.schedule(
-            interval_days=self.interval_days, ease=self.ease, reps=self.reps, correct=correct,
-        )
-        if not correct and was_learned:
+        before = self.stage
+        self.stage = srs.next_stage(self.stage, correct)
+        if self.stage < before:
             self.lapses += 1
         self.last_reviewed_at = now
-        self.due_at = srs.next_due(now, self.interval_days)
+        self.due_at = srs.next_due(now, self.stage)
 
 
 class ReviewAnswer(models.Model):
@@ -81,15 +78,13 @@ class ReviewAnswer(models.Model):
 
     class Kind(models.TextChoices):
         LESSON = "lesson", "Lesson batch review"
-        MEANING = "meaning", "Meaning + tone review"
+        MEANING = "meaning", "Meaning review"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="answers")
     word = models.ForeignKey(Word, on_delete=models.CASCADE, related_name="answers")
     kind = models.CharField(max_length=10, choices=Kind.choices)
     meaning = models.CharField(max_length=200, blank=True)
-    tone = models.CharField(max_length=8, blank=True)
     meaning_correct = models.BooleanField(default=False)
-    tone_correct = models.BooleanField(default=False)
     correct = models.BooleanField()
     scheduled = models.BooleanField(default=False)
     client_submission_id = models.UUIDField(unique=True)
