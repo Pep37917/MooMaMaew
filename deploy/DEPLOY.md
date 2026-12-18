@@ -52,8 +52,13 @@ Admin: `https://<API_DOMAIN>/admin/` · API docs: `https://<API_DOMAIN>/api/docs
 
 ## Updating
 
+The live server (Hostinger VPS) has no GitHub access; its `/opt/moomamaew` is a
+git checkout on branch `production` that accepts pushes over SSH. From a
+developer machine, with the commit to release checked out:
+
 ```bash
-cd /opt/moomamaew && git pull && cd deploy && docker compose up -d --build
+git push root@<VPS_IP>:/opt/moomamaew HEAD:production
+ssh root@<VPS_IP> 'cd /opt/moomamaew/deploy && docker compose up -d --build'
 ```
 
 Migrations run automatically when the `api` container starts.
@@ -66,7 +71,8 @@ keeping `KEEP_DAYS` days. Schedule it nightly:
 ```bash
 sudo crontab -e
 # add:
-15 3 * * * /opt/moomamaew/deploy/backup.sh >> /var/log/moomamaew-backup.log 2>&1
+# 20:15 UTC = 03:15 in Bangkok (the server clock is UTC)
+15 20 * * * /opt/moomamaew/deploy/backup.sh >> /var/log/moomamaew-backup.log 2>&1
 ```
 
 A backup that only lives on the same VPS dies with the VPS: set

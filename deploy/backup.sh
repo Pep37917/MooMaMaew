@@ -3,6 +3,7 @@
 # Run from cron on the VPS (see DEPLOY.md):
 #   15 3 * * * /opt/moomamaew/deploy/backup.sh >> /var/log/moomamaew-backup.log 2>&1
 set -euo pipefail
+umask 077  # backups hold learner data: readable by root only
 
 cd "$(dirname "$0")"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/moomamaew}"

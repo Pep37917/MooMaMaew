@@ -35,7 +35,8 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      # Django only answers to DJANGO_ALLOWED_HOSTS, so ask under the first of those names.
+      test: ["CMD", "python", "-c", "import os, urllib.request as u; u.urlopen(u.Request('http://localhost:8000/api/health', headers={'Host': os.environ['DJANGO_ALLOWED_HOSTS'].split(',')[0].strip()}), timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 5
