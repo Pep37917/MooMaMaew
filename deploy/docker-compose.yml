@@ -52,6 +52,7 @@ services:
       API_DOMAIN: ${API_DOMAIN}
     volumes:
       - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/reload-loop.sh:/docker-entrypoint.d/99-reload-loop.sh:ro
       - static:/srv/static:ro
       - media:/srv/media:ro
       - certbot-www:/var/www/certbot:ro

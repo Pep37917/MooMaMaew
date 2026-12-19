@@ -63,7 +63,7 @@ cut off. Three items are left for launch and are listed at the end.
 ## Open: before launch
 
 1. **Email backend** (`mail.E001`): this is still the console backend. It must be set once the client picks a provider; it is needed for forgot/reset password.
-2. **HTTPS certificate.** The production Nginx config was tested on the VPS on 2026-12-18 with a temporary certificate (redirect, CORS, login limit). The real Let's Encrypt certificate needs the DNS record first.
+2. ~~HTTPS certificate~~ Done 2026-12-20: Let's Encrypt certificate for `api.moomamaew.io`, renewed by the `certbot` container; Nginx reloads every 6 hours to pick up the new one.
 3. **Decide whether to expose `/api/docs` and `/admin/` publicly.** Both are open now. For the admin, the options are an IP allow-list in Nginx or a less obvious path.
 
 ## Accepted risks
