@@ -43,7 +43,7 @@ server {
     }
 
     # Sign-in forms: the admin login page and the API's login / sign-up.
-    location ~ ^/(admin/login/|api/auth/(login|signup)$) {
+    location ~ ^/(admin/login/|api/auth/(login|signup|google|password/forgot|password/reset)$) {
         limit_req zone=login burst=5 nodelay;
         proxy_pass http://api;
         proxy_set_header Host $host;

@@ -110,6 +110,7 @@ export const api = {
   del: (path, query) => request("DELETE", path, { query }),
   // auth endpoints never carry (or refresh) an access token
   public: {
+    get: (path) => send("GET", path, { auth: false }),
     post: (path, body) => send("POST", path, { body, auth: false }),
   },
 };

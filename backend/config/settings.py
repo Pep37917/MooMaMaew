@@ -165,8 +165,35 @@ LOGIN_FAILURE_WINDOW_SECONDS = int(os.environ.get("LOGIN_FAILURE_WINDOW_SECONDS"
 # tabs refreshing at the same moment.)
 REFRESH_REUSE_GRACE_SECONDS = 30
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
+# ── Email (password reset) ───────────────────────────────────────────────────
+# Any SMTP provider works; only these values change when the provider does.
+# Without EMAIL_HOST, development prints emails to the console and production
+# switches the "forgot password" feature off.
+EMAIL_SMTP_HOST = os.environ.get("EMAIL_HOST", "")
+_email_port = int(os.environ.get("EMAIL_PORT") or 465)
+if EMAIL_SMTP_HOST:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": EMAIL_SMTP_HOST,
+                "port": _email_port,
+                "username": os.environ.get("EMAIL_HOST_USER", ""),
+                "password": os.environ.get("EMAIL_HOST_PASSWORD", ""),
+                "use_ssl": _email_port == 465,   # 465 = TLS from the start, 587 = STARTTLS
+                "use_tls": _email_port == 587,
+                "timeout": 15,
+            },
+        },
+    }
+else:
+    MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or "MooMaMaew <no-reply@localhost>"
+PASSWORD_RESET_ENABLED = DEBUG or bool(EMAIL_SMTP_HOST)
+PASSWORD_RESET_TIMEOUT = 60 * 60  # links work for one hour, once
+# Where the web app lives; reset links point there.
+FRONTEND_URL = (os.environ.get("FRONTEND_URL") or "http://localhost:5173").rstrip("/")
+
+# ── Google sign-in ───────────────────────────────────────────────────────────
+# The OAuth *client ID* (public, no secret needed). Empty = the button is hidden.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()

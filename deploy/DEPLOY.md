@@ -63,6 +63,26 @@ ssh root@<VPS_IP> 'cd /opt/moomamaew/deploy && docker compose up -d --build'
 
 Migrations run automatically when the `api` container starts.
 
+## Turning on password reset and Google sign-in
+
+Both are built and stay hidden until their values are set. Edit
+`/opt/moomamaew/deploy/.env` on the VPS, then run `docker compose up -d` there
+(no rebuild, and the web app needs no change).
+
+- **Password reset:** `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
+  `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, `FRONTEND_URL`. The sending
+  address must belong to that mailbox. Add the provider's SPF and DKIM records
+  to DNS, or the emails land in spam.
+- **Google:** Google Cloud Console → APIs & Services → Credentials → Create
+  OAuth client ID → Web application. Authorized JavaScript origins: the web
+  app's addresses (e.g. `https://moomamaew.io`, `https://www.moomamaew.io`).
+  No redirect URI. Copy the client ID to `GOOGLE_CLIENT_ID`. On the OAuth
+  consent screen press *Publish app*, or only listed test users can sign in.
+
+Changing provider or Google account later is the same edit. Note: if the
+client ID moves to a different Google Cloud project, people stay linked, since
+Google's user id is the same across projects.
+
 ## Backups
 
 `backup.sh` dumps the database and archives uploaded audio into `BACKUP_DIR`,

@@ -11,6 +11,8 @@ erDiagram
         string email UK
         string name
         string role
+        bool email_verified
+        string google_sub UK
         bool is_active
         bool is_staff
         datetime date_joined

@@ -1,10 +1,20 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../ThemeContext_1.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { api } from "../api/client.js";
+import GoogleButton from "./GoogleButton.jsx";
+
+const SUCCESS = {
+  signin: ["🎉", "Welcome back!", "Great to see you again."],
+  signup: ["🎉", "You're in!", "Your account has been created."],
+  reset: ["🔑", "Password changed!", "You're signed in. Other devices were signed out."],
+  forgot: ["📬", "Check your email", "If that address has an account, a reset link is on its way. It works for one hour."],
+};
+const SUBMIT = { signin: "Sign In", signup: "Create Account", forgot: "Send reset link", reset: "Save new password" };
 
 export default function AuthModal() {
   const { theme } = useTheme();
-  const { modal, closeModal, signIn, signUp } = useAuth();
+  const { modal, closeModal, signIn, signUp, signInWithGoogle, forgotPassword, resetPassword } = useAuth();
   const [view, setView]       = useState("signin");
   const [name, setName]       = useState("");
   const [email, setEmail]     = useState("");
@@ -12,6 +22,13 @@ export default function AuthModal() {
   const [showPw, setShowPw]   = useState(false);
   const [error, setError]     = useState("");
   const [success, setSuccess] = useState(false);
+
+  const [config, setConfig]   = useState(null); // which extras the server offers
+
+  useEffect(() => {
+    if (!modal.open || config) return;
+    api.public.get("/auth/config").then(setConfig, () => { /* email + password still work */ });
+  }, [modal.open, config]);
 
   const dark = theme === "dark";
   const card    = dark ? "#0F1E35" : "#FFFFFF";
@@ -39,20 +56,14 @@ export default function AuthModal() {
 
   const [busy, setBusy] = useState(false);
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const run = async (action, { stay = false } = {}) => {
     if (busy) return;
     setError("");
     try {
-      if (view === "signup") {
-        if (!name.trim()) throw new Error("Please enter your name");
-        if (password.length < 8) throw new Error("Password must be at least 8 characters");
-      }
       setBusy(true);
-      if (view === "signin") await signIn(email, password);
-      else await signUp(name.trim(), email, password);
+      await action();
       setSuccess(true);
-      setTimeout(closeModal, 1400);
+      if (!stay) setTimeout(closeModal, 1400);
     } catch (err) {
       // Server validation lists each problem; show them all, not just "invalid".
       const details = err.details?.map((d) => d.message).filter(Boolean);
@@ -60,6 +71,26 @@ export default function AuthModal() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    run(async () => {
+      if (view === "signup" && !name.trim()) throw new Error("Please enter your name");
+      if (view !== "signin" && view !== "forgot" && password.length < 8) {
+        throw new Error("Password must be at least 8 characters");
+      }
+      if (view === "signin") await signIn(email, password);
+      else if (view === "signup") await signUp(name.trim(), email, password);
+      else if (view === "forgot") await forgotPassword(email);
+      else await resetPassword(password);
+    }, { stay: view === "forgot" });
+  };
+
+  const tabs = view === "signin" || view === "signup";
+  const link = {
+    background: "none", border: "none", cursor: "pointer", padding: 0,
+    color: "#7BC74D", fontFamily: "'Quicksand',sans-serif", fontWeight: 700, fontSize: 13,
   };
 
   const switchView = (v) => { setView(v); setError(""); };
@@ -127,8 +158,19 @@ export default function AuthModal() {
           }}>Your session has expired. Sign in again to pick up where you left off.</div>
         )}
 
+        {!tabs && !success && (
+          <div style={{ textAlign: "center", marginBottom: 22 }}>
+            <h2 style={{ margin: "0 0 6px", fontFamily: "'Nunito',sans-serif", fontWeight: 800, fontSize: 20, color: txt }}>
+              {view === "forgot" ? "Forgot your password?" : "Choose a new password"}
+            </h2>
+            <p style={{ margin: 0, fontFamily: "'Quicksand',sans-serif", fontSize: 13, color: muted }}>
+              {view === "forgot" ? "Enter your email and we'll send you a link to set a new one." : "At least 8 characters."}
+            </p>
+          </div>
+        )}
+
         {/* Tab bar */}
-        <div style={{ display: "flex", background: tabBg, borderRadius: 12, padding: 4, marginBottom: 28 }}>
+        {tabs && <div style={{ display: "flex", background: tabBg, borderRadius: 12, padding: 4, marginBottom: 28 }}>
           {[["signin","Sign In"],["signup","Create Account"]].map(([v, label]) => (
             <button key={v} type="button" onClick={() => switchView(v)} style={{
               flex: 1, padding: "9px 0",
@@ -140,20 +182,20 @@ export default function AuthModal() {
               transition: "all 0.2s",
             }}>{label}</button>
           ))}
-        </div>
+        </div>}
 
         {success ? (
           <div style={{ textAlign: "center", padding: "24px 0", fontFamily: "'Nunito',sans-serif" }}>
-            <div style={{ fontSize: 52, marginBottom: 12 }}>🎉</div>
+            <div style={{ fontSize: 52, marginBottom: 12 }}>{SUCCESS[view][0]}</div>
             <div style={{ fontSize: 22, fontWeight: 800, color: "#7BC74D", marginBottom: 6 }}>
-              {view === "signin" ? "Welcome back!" : "You're in!"}
+              {SUCCESS[view][1]}
             </div>
             <div style={{ color: muted, fontSize: 14, fontFamily: "'Quicksand',sans-serif" }}>
-              {view === "signup" ? "Your account has been created." : "Great to see you again."}
+              {SUCCESS[view][2]}
             </div>
           </div>
         ) : (
-          <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <form key={view} onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {view === "signup" && (
               <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <span style={{ fontFamily: "'Quicksand',sans-serif", fontWeight: 700, fontSize: 13, color: txt }}>Your name</span>
@@ -169,25 +211,28 @@ export default function AuthModal() {
               </label>
             )}
 
-            <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {view !== "reset" && <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <span style={{ fontFamily: "'Quicksand',sans-serif", fontWeight: 700, fontSize: 13, color: txt }}>Email</span>
               <input
                 type="email" value={email} onChange={e => setEmail(e.target.value)}
-                placeholder="you@example.com" required autoFocus={view === "signin"}
+                placeholder="you@example.com" required autoFocus={view !== "signup"}
                 style={{ background: inBg, border: `1.5px solid ${inBdr}`, borderRadius: 10,
                   padding: "11px 14px", fontSize: 15, color: txt,
                   fontFamily: "'Quicksand',sans-serif", outline: "none", transition: "border-color 0.2s" }}
                 onFocus={e => e.target.style.borderColor = "#7BC74D"}
                 onBlur={e => e.target.style.borderColor = inBdr}
               />
-            </label>
+            </label>}
 
-            <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span style={{ fontFamily: "'Quicksand',sans-serif", fontWeight: 700, fontSize: 13, color: txt }}>Password</span>
+            {view !== "forgot" && <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span style={{ fontFamily: "'Quicksand',sans-serif", fontWeight: 700, fontSize: 13, color: txt }}>
+                {view === "reset" ? "New password" : "Password"}
+              </span>
               <div style={{ position: "relative" }}>
                 <input
                   type={showPw ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)}
-                  placeholder="••••••••" required minLength={6}
+                  placeholder="••••••••" required autoFocus={view === "reset"}
+                  autoComplete={view === "signin" ? "current-password" : "new-password"}
                   style={{ background: inBg, border: `1.5px solid ${inBdr}`, borderRadius: 10,
                     padding: "11px 48px 11px 14px", fontSize: 15, color: txt, width: "100%",
                     fontFamily: "'Quicksand',sans-serif", outline: "none", transition: "border-color 0.2s",
@@ -202,7 +247,13 @@ export default function AuthModal() {
                   padding: "0 2px",
                 }}>{showPw ? "hide" : "show"}</button>
               </div>
-            </label>
+            </label>}
+
+            {view === "signin" && config?.passwordReset && (
+              <button type="button" onClick={() => switchView("forgot")} style={{ ...link, alignSelf: "flex-end", marginTop: -6 }}>
+                Forgot password?
+              </button>
+            )}
 
             {error && (
               <div style={{
@@ -226,16 +277,25 @@ export default function AuthModal() {
               onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = "0 6px 28px rgba(123,199,77,0.55)"; }}
               onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "0 4px 20px rgba(123,199,77,0.38)"; }}
             >
-              {busy ? "Please wait…" : view === "signin" ? "Sign In" : "Create Account"}
+              {busy ? "Please wait…" : SUBMIT[view]}
             </button>
 
+            {tabs && config?.googleClientId && (
+              <>
+                <div aria-hidden="true" style={{ display: "flex", alignItems: "center", gap: 12, color: muted, fontSize: 12, fontFamily: "'Quicksand',sans-serif" }}>
+                  <span style={{ flex: 1, height: 1, background: inBdr }} />or<span style={{ flex: 1, height: 1, background: inBdr }} />
+                </div>
+                <GoogleButton
+                  clientId={config.googleClientId} dark={dark} text={view === "signup" ? "signup_with" : "signin_with"}
+                  onCredential={(credential) => run(() => signInWithGoogle(credential))}
+                />
+              </>
+            )}
+
             <p style={{ textAlign: "center", margin: "4px 0 0", fontFamily: "'Quicksand',sans-serif", fontSize: 13, color: muted }}>
-              {view === "signin" ? "No account? " : "Already have one? "}
-              <button type="button" onClick={() => switchView(view === "signin" ? "signup" : "signin")} style={{
-                background: "none", border: "none", cursor: "pointer",
-                color: "#7BC74D", fontFamily: "'Quicksand',sans-serif", fontWeight: 700, fontSize: 13, padding: 0,
-              }}>
-                {view === "signin" ? "Create one" : "Sign in"}
+              {view === "signin" ? "No account? " : view === "signup" ? "Already have one? " : view === "reset" ? "Link not working? " : ""}
+              <button type="button" onClick={() => switchView(view === "signin" ? "signup" : view === "reset" ? "forgot" : "signin")} style={link}>
+                {view === "signin" ? "Create one" : view === "signup" ? "Sign in" : view === "reset" ? "Get a new one" : "Back to sign in"}
               </button>
             </p>
           </form>

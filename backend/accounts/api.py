@@ -12,7 +12,7 @@ from pydantic import EmailStr, Field
 
 from config.errors import ApiError
 
-from . import tokens
+from . import google, password_reset, tokens
 from .auth import jwt_auth
 from .models import User
 
@@ -54,16 +54,20 @@ def _tokens(user):
     return {**tokens.issue_pair(user), "user": user}
 
 
+def _check_password(password, user):
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as e:
+        raise ApiError(422, "validation_error", "Password is too weak.",
+                       [{"field": "password", "message": m} for m in e.messages])
+
+
 @router.post("/signup", response={201: TokensOut}, auth=None, throttle=auth_throttle)
 def signup(request, payload: SignUpIn):
     email = payload.email.lower()
     if User.objects.filter(email=email).exists():
         raise ApiError(409, "email_taken", "An account with this email already exists.")
-    try:
-        validate_password(payload.password, User(email=email, name=payload.name))
-    except DjangoValidationError as e:
-        raise ApiError(422, "validation_error", "Password is too weak.",
-                       [{"field": "password", "message": m} for m in e.messages])
+    _check_password(payload.password, User(email=email, name=payload.name))
     user = User.objects.create_user(email, payload.password, name=payload.name.strip())
     return 201, _tokens(user)
 
@@ -88,6 +92,67 @@ def login(request, payload: SignInIn):
             cache.set(key, 1, settings.LOGIN_FAILURE_WINDOW_SECONDS)
         raise ApiError(401, "invalid_credentials", "Invalid email or password.")
     cache.delete(key)
+    return _tokens(user)
+
+
+class AuthConfigOut(Schema):
+    googleClientId: str | None = Field(description="Null while Google sign-in is not set up.")
+    passwordReset: bool
+
+
+@router.get("/config", response=AuthConfigOut, auth=None)
+def auth_config(request):
+    """What the sign-in form should offer."""
+    return {"googleClientId": settings.GOOGLE_CLIENT_ID or None, "passwordReset": settings.PASSWORD_RESET_ENABLED}
+
+
+class GoogleIn(Schema):
+    credential: str = Field(max_length=4096, description="The ID token from Google's sign-in button.")
+
+
+class GoogleOut(TokensOut):
+    created: bool = Field(description="True when this sign-in created the account.")
+
+
+@router.post("/google", response=GoogleOut, auth=None, throttle=auth_throttle)
+def google_login(request, payload: GoogleIn):
+    """Sign in (or up) with Google. Links to an existing learner account with the same email."""
+    if not settings.GOOGLE_CLIENT_ID:
+        raise ApiError(503, "not_configured", "Google sign-in is not available yet.")
+    user, created = google.user_from_claims(google.verify(payload.credential))
+    return {**_tokens(user), "created": created}
+
+
+class ForgotIn(Schema):
+    email: EmailStr
+
+
+class ResetIn(Schema):
+    uid: str = Field(max_length=64)
+    token: str = Field(max_length=128)
+    password: str = Field(max_length=128)
+
+
+@router.post("/password/forgot", response={204: None}, auth=None, throttle=[AnonRateThrottle("5/min")])
+def forgot_password(request, payload: ForgotIn):
+    """Emails a reset link. Always 204, so it can't be used to find out who has an account."""
+    if not settings.PASSWORD_RESET_ENABLED:
+        raise ApiError(503, "not_configured", "Password reset is not available yet.")
+    password_reset.request_reset(payload.email)
+    return 204, None
+
+
+@router.post("/password/reset", response=TokensOut, auth=None, throttle=auth_throttle)
+def reset_password(request, payload: ResetIn):
+    """Sets the new password, signs every other device out and returns a fresh session."""
+    user = password_reset.user_for(payload.uid, payload.token)
+    if not user:
+        raise ApiError(400, "reset_link_invalid", "This link has expired or was already used. Ask for a new one.")
+    _check_password(payload.password, user)
+    user.set_password(payload.password)
+    user.email_verified = True  # the link reached their inbox
+    user.save()
+    cache.delete(_failures_key(user.email))
     return _tokens(user)
 
 

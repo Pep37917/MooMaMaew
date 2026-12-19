@@ -57,7 +57,7 @@ stale, and another runs every request in it against sample data.
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/signup`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me` |
+| Auth | `POST /auth/signup`, `/auth/login`, `/auth/google`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/refresh`, `/auth/logout`, `GET /auth/me`, `/auth/config` |
 | Words | `GET /words` (`?q=&cluster=&page=&pageSize=`), `GET /words/{id}` |
 | Clusters | `GET /clusters`, `GET /clusters/{id}` |
 | Lessons | `GET /lessons/next`, `POST /lessons/complete` |
@@ -85,9 +85,24 @@ Login is limited per IP (10/min, in Nginx and in Django) and per account (10
 wrong passwords → locked for 15 min). Security review:
 [`docs/backend/security-review.md`](../docs/backend/security-review.md).
 
+**Forgot password**: `/auth/password/forgot` always answers 204 and emails a
+link (one use, one hour, 3 per address per hour). `/auth/password/reset` sets
+the password, ends every other session and returns a new one. Needs the
+`EMAIL_*` settings; locally the email is printed in the server's console.
+
+**Google sign-in**: the browser sends the ID token from Google's button to
+`/auth/google`; only `GOOGLE_CLIENT_ID` is needed, no secret. A learner account
+with the same Gmail/Workspace address is linked; if that address was never
+proven, its old password stops working, so nobody can register someone else's
+address in advance. Staff accounts are never linked this way.
+
+`GET /auth/config` tells the web app which of the two to show, so both stay
+hidden until their settings are filled in on the server.
+
 **Errors** always look like `{"error": {"status", "code", "message", "details"?}}`.
 Codes: `not_authenticated`, `token_expired` (refresh and retry), `token_invalid`,
 `refresh_expired` (sign in again), `invalid_credentials`, `email_taken`,
+`use_password` (409), `reset_link_invalid` (400), `not_configured` (503),
 `duplicate_submission` (409), `validation_error` (422), `rate_limited` (429),
 `not_found`.
 

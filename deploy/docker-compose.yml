@@ -60,6 +60,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
+        restart: true  # nginx looks the API's address up once, at start; follow it when it's replaced
 
   # Renews the Let's Encrypt certificate twice a day (does nothing until it's due).
   certbot:

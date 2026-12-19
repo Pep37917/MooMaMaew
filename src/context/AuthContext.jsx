@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api, setSessionExpiredHandler, tokens } from "../api/client.js";
 
 const AuthContext = createContext(null);
@@ -19,10 +20,28 @@ function purgeLegacyAccounts() {
   } catch { /* private mode */ }
 }
 
+// A link from the password-reset email: /reset-password#uid=…&token=…
+const RESET_PATH = "/reset-password";
+function initialModal() {
+  if (window.location.pathname !== RESET_PATH) return { open: false, view: "signin", expired: false };
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  return {
+    open: true, view: "reset", expired: false,
+    reset: { uid: params.get("uid") ?? "", token: params.get("token") ?? "" },
+  };
+}
+
 export function AuthProvider({ children }) {
   // Optimistic: show the last signed-in user immediately, then confirm with /auth/me.
   const [user, setUser] = useState(readUser);
-  const [modal, setModal] = useState({ open: false, view: "signin", expired: false });
+  const [modal, setModal] = useState(initialModal);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  // The modal already holds the reset token; take it out of the address bar and history.
+  useEffect(() => {
+    if (pathname === RESET_PATH) navigate("/", { replace: true });
+  }, [pathname, navigate]);
 
   const applySession = useCallback((pair) => {
     tokens.set(pair);
@@ -68,6 +87,21 @@ export function AuthProvider({ children }) {
     try { localStorage.setItem("mmm_tour_pending", "1"); } catch { /* private mode */ }
   };
 
+  const signInWithGoogle = async (credential) => {
+    const pair = await api.public.post("/auth/google", { credential });
+    applySession(pair);
+    if (pair.created) {
+      try { localStorage.setItem("mmm_tour_pending", "1"); } catch { /* private mode */ }
+    }
+  };
+
+  const forgotPassword = (email) => api.public.post("/auth/password/forgot", { email });
+
+  const resetPassword = async (password) => {
+    const pair = await api.public.post("/auth/password/reset", { ...modal.reset, password });
+    applySession(pair);
+  };
+
   const signOut = () => {
     const refresh = tokens.get()?.refresh;
     if (refresh) api.public.post("/auth/logout", { refresh }).catch(() => {});
@@ -75,7 +109,9 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, modal, openModal, closeModal, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{
+      user, modal, openModal, closeModal, signIn, signUp, signInWithGoogle, forgotPassword, resetPassword, signOut,
+    }}>
       {children}
     </AuthContext.Provider>
   );
