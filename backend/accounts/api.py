@@ -17,7 +17,23 @@ from .auth import jwt_auth
 from .models import User
 
 router = Router(tags=["auth"])
-auth_throttle = [AnonRateThrottle("10/min")]
+
+
+# Each limit counts on its own, per IP: people sharing a connection shouldn't use
+# up each other's sign-ins just by having the app open.
+class SignInThrottle(AnonRateThrottle):
+    scope = "sign_in"
+
+
+class RefreshThrottle(AnonRateThrottle):
+    scope = "refresh"
+
+
+class ResetMailThrottle(AnonRateThrottle):
+    scope = "reset_mail"
+
+
+auth_throttle = [SignInThrottle("10/min")]
 
 
 class SignUpIn(Schema):
@@ -133,7 +149,7 @@ class ResetIn(Schema):
     password: str = Field(max_length=128)
 
 
-@router.post("/password/forgot", response={204: None}, auth=None, throttle=[AnonRateThrottle("5/min")])
+@router.post("/password/forgot", response={204: None}, auth=None, throttle=[ResetMailThrottle("5/min")])
 def forgot_password(request, payload: ForgotIn):
     """Emails a reset link. Always 204, so it can't be used to find out who has an account."""
     if not settings.PASSWORD_RESET_ENABLED:
@@ -156,7 +172,7 @@ def reset_password(request, payload: ResetIn):
     return _tokens(user)
 
 
-@router.post("/refresh", response=TokensOut, auth=None, throttle=auth_throttle)
+@router.post("/refresh", response=TokensOut, auth=None, throttle=[RefreshThrottle("120/min")])
 def refresh(request, payload: RefreshIn):
     pair = tokens.rotate(payload.refresh)
     user = tokens.user_from_access(pair["access"])

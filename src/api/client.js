@@ -91,8 +91,12 @@ async function request(method, path, opts = {}) {
       try {
         await refreshTokens();
       } catch (refreshErr) {
-        tokens.clear();
-        onSessionExpired();
+        // Only a refused token ends the session. A dropped connection, a busy
+        // server or a rate limit is temporary: keep the tokens and try again later.
+        if (refreshErr.status === 401) {
+          tokens.clear();
+          onSessionExpired();
+        }
         throw refreshErr;
       }
       return send(method, path, opts);

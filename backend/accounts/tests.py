@@ -83,6 +83,15 @@ class SecurityTests(TestCase):
         codes = [self._login("wrong", HTTP_X_FORWARDED_FOR=f"1.2.3.{n}").status_code for n in range(12)]
         self.assertIn(429, codes)
 
+    def test_using_up_sign_ins_leaves_refresh_and_reset_working(self):
+        refresh = self._tokens()["refresh"]
+        for _ in range(12):
+            last = self._login("wrong")
+        self.assertEqual(last.status_code, 429)
+        self.assertEqual(self._refresh(refresh).status_code, 200)
+        r = self.client.post("/api/auth/password/forgot", {"email": "nobody@example.com"}, content_type="application/json")
+        self.assertNotEqual(r.status_code, 429)
+
     def _tokens(self):
         r = self._login("correct-horse-battery")
         self.assertEqual(r.status_code, 200)
