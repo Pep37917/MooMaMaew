@@ -1,4 +1,5 @@
 import io
+import tempfile
 from pathlib import Path
 
 from django.core.management import CommandError, call_command
@@ -188,13 +189,11 @@ class CommandTests(TestCase):
         self.assertFalse(Word.objects.exists())
 
     def test_command_fails_on_errors(self):
-        path = Path(self.id().replace(".", "_") + ".xlsx")
-        try:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.xlsx"
             path.write_bytes(workbook(words=[word_row("Bad Id", "ก")]).getvalue())
             with self.assertRaises(CommandError):
                 call_command("import_words", str(path), stdout=io.StringIO())
-        finally:
-            path.unlink(missing_ok=True)
 
 
 class AdminImportTests(TestCase):

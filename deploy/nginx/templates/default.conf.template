@@ -4,6 +4,7 @@ upstream api { server api:8000; }
 # Brute-force guard for password forms, enforced before requests reach Django
 # (which also limits per IP and per account). 429 when exceeded.
 limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=api_login:10m rate=30r/m;
 limit_req_status 429;
 
 server {
@@ -42,9 +43,20 @@ server {
         access_log off;
     }
 
-    # Sign-in forms: the admin login page and the API's login / sign-up.
-    location ~ ^/(admin/login/|api/auth/(login|signup|google|password/forgot|password/reset)$) {
+    # Admin login: Django has no limit of its own there.
+    location = /admin/login/ {
         limit_req zone=login burst=5 nodelay;
+        proxy_pass http://api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The API limits these itself (10/min) with an answer the web app can show.
+    # The wider burst here only stops floods; Nginx's own 429 page has no CORS
+    # header, so the app would report "can't reach the server".
+    location ~ ^/api/auth/(login|signup|google|password/forgot|password/reset)$ {
+        limit_req zone=api_login burst=20 nodelay;
         proxy_pass http://api;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
