@@ -1,0 +1,80 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><title>MooMaMaew — ส่งมอบงานเฟส 1</title>
+<style>
+@page{size:A4;margin:16mm 15mm}
+body{font:14px/1.65 "Sukhumvit Set","Thonburi",sans-serif;color:#1f2933;margin:0 auto;max-width:800px}
+h1{font-size:27px;color:#3e7a2e;margin:0 0 2px;line-height:1.3}h2{font-size:18px;color:#3e7a2e;margin:26px 0 8px;break-after:avoid}
+p{margin:6px 0}.sub{color:#5f6c7b}ul,ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{text-align:left;vertical-align:top;padding:6px 9px;border-bottom:1px solid #dde3ea}th{background:#f1f8e8}
+tr,figure{break-inside:avoid}a{color:#2b6cb0}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:14px}figure{margin:0}img{width:100%;box-sizing:border-box;border:1px solid #d5dce4;border-radius:6px;display:block}figcaption{font-size:12.5px;color:#5f6c7b;margin-top:4px}
+.new{break-before:page}
+</style>
+<h1>MooMaMaew — ส่งมอบงานเฟส 1</h1>
+<p class="sub">20 ธันวาคม 2569</p>
+<p>ระบบหลังบ้านของเฟส 1 เสร็จและเปิดใช้งานจริงแล้ว ทดสอบผ่านทุกข้อ เหลือเปิดใช้ 2 อย่างคือ ลืมรหัสผ่าน กับ ปุ่ม Google ซึ่งทำเสร็จแล้ว แต่รอข้อมูลจากฝั่งน้อง</p>
+<table>
+<tr><th>เอาไว้ทำอะไร</th><th>ลิงก์</th></tr>
+<tr><td>หน้าแอดมิน (เพิ่มและแก้คำศัพท์)</td><td><a href="https://api.moomamaew.io/admin/">api.moomamaew.io/admin/</a></td></tr>
+<tr><td>คู่มือ API สำหรับโปรแกรมเมอร์</td><td><a href="https://api.moomamaew.io/api/docs">api.moomamaew.io/api/docs</a></td></tr>
+</table>
+
+<h2>สิ่งที่ได้ในเฟส 1</h2>
+<table>
+<tr><th style="width:28%">ส่วน</th><th>ทำอะไรได้</th></tr>
+<tr><td>สมาชิก</td><td>สมัคร เข้าสู่ระบบ ลบบัญชี แยกสิทธิ์ผู้เรียน ทีมงาน และแอดมิน</td></tr>
+<tr><td>คำศัพท์</td><td>เพิ่ม แก้ ลบ จัดหมวด อัปโหลดเสียง และนำเข้าจาก Excel โดยตรวจไฟล์ให้ก่อนบันทึก</td></tr>
+<tr><td>การเรียน</td><td>บทเรียน ทบทวน เลือกตามหมวดได้ ความจำ 5 ขั้น (ขั้น 5 = Sunset) ยอมให้พิมพ์ผิดเล็กน้อย และนับคำพ้องที่ผู้เรียนเพิ่มเอง</td></tr>
+<tr><td>Alternative Review</td><td>ดูภาพแล้วตอบเป็นคำไทย</td></tr>
+<tr><td>Dashboard</td><td>สรุปบทเรียน ทบทวน ความแม่นยำ เรียนต่อเนื่องกี่วัน และความคืบหน้าแต่ละหมวด</td></tr>
+<tr><td>เซิร์ฟเวอร์</td><td>HTTPS ต่ออายุเอง มี firewall และสำรองข้อมูลทุกคืนตี 3:15 เก็บไว้ 14 วัน</td></tr>
+<tr><td>เอกสาร</td><td>คู่มือ API, ชุดทดสอบ Postman, ไฟล์ Excel สำหรับกรอกคำ และรายงานตรวจความปลอดภัย</td></tr>
+</table>
+<p><b>แถมให้นอกแผน:</b> ต่อหน้าเว็บเข้ากับหลังบ้านแล้ว พร้อมเอาขึ้นออนไลน์</p>
+
+<h2>ผลทดสอบก่อนส่งมอบ</h2>
+<ul>
+<li>เทสอัตโนมัติ 104 ข้อ ผ่านทั้งหมด รันบนฐานข้อมูลชนิดเดียวกับระบบจริง</li>
+<li>ทดสอบระบบจริงจากภายนอก 21 ข้อ ผ่านทั้งหมด</li>
+<li>ลองกู้คืนข้อมูลจากไฟล์สำรองแล้ว ได้ข้อมูลครบ</li>
+<li>เปิดหน้าเว็บหลักครบบนจอคอม และ Dashboard บนจอมือถือ ไม่มี error</li>
+</ul>
+
+<h2>ฝั่งน้องต้องทำต่อ</h2>
+<ol>
+<li><b>เปลี่ยน root password ของ VPS</b> ใน Hostinger (ด่วน รหัสเดิมเคยส่งในแชท)</li>
+<li><b>เปิดอีเมลของโดเมน</b> เช่น reply@moomamaew.io เพื่อเปิดใช้ระบบลืมรหัสผ่าน</li>
+<li><b>สร้าง Google Client ID</b> เพื่อเปิดปุ่มเข้าสู่ระบบด้วย Google ใช้เวลาทำด้วยกันประมาณ 15 นาที</li>
+<li><b>ตรวจคำศัพท์ 10 คำแรกแล้วกดเผยแพร่</b> ตอนนี้เป็นฉบับร่าง ผู้เรียนยังไม่เห็น แนะนำให้เพิ่ม job ให้คำว่า "งาน" และ home ให้คำว่า "บ้าน"</li>
+<li><b>เพิ่มภาพโจทย์ Alternative Review และพจนานุกรม</b> ในหน้าแอดมิน ตอนนี้ระบบจริงยังว่างอยู่</li>
+</ol>
+
+<h2>สิ่งที่หน้าเว็บยังไม่ทำงาน</h2>
+<p>ส่วนนี้เป็นงานหน้าเว็บ ไม่ได้อยู่ในเฟส 1 แต่บอกไว้ก่อนจะได้ไม่งง</p>
+<ul>
+<li>ปุ่มลำโพงยังกดแล้วไม่มีเสียง (หลังบ้านเก็บไฟล์เสียงได้แล้ว แต่หน้าเว็บยังไม่ได้ต่อ)</li>
+<li>รายการ Milestones และแถบ "เข้าใจบทสนทนาได้กี่ %" ยังเป็นข้อมูลตัวอย่าง รอน้องกำหนดกติกา</li>
+<li>หน้า Articles กับ Help ยังไม่มี ข้อความแนะนำตัวในโปรไฟล์ยังไม่ถูกบันทึก และยังไม่มีปุ่มลบบัญชี</li>
+<li>หน้าเว็บยังไม่ได้ขึ้นออนไลน์</li>
+</ul>
+
+<h2>หลังส่งมอบ</h2>
+<p>มีเวลาตรวจงาน 7 วัน แก้ไขได้ 2 รอบตามที่คุยกันไว้ รวมจุดที่อยากแก้ส่งมาทีเดียวต่อรอบจะเร็วที่สุด ส่วนฟีเจอร์ใหม่คุยกันเป็นเฟสหน้า</p>
+
+<h2 class="new">ภาพผลงาน</h2>
+<p class="sub">ภาพหน้าเว็บและแอดมินถ่ายจากเครื่องทดสอบ ใช้ข้อมูลตัวอย่าง ส่วนภาพสุดท้ายถ่ายจากระบบจริง</p>
+<div class="pics">
+<figure><img src="01-landing.jpg"><figcaption>หน้าแรก</figcaption></figure>
+<figure><img src="02-sign-in.jpg"><figcaption>เข้าสู่ระบบ</figcaption></figure>
+<figure><img src="03-forgot-password.jpg"><figcaption>ลืมรหัสผ่าน (เปิดใช้เมื่อมีอีเมลของโดเมน)</figcaption></figure>
+<figure><img src="04-dashboard.jpg"><figcaption>Dashboard</figcaption></figure>
+<figure><img src="05-lesson.jpg"><figcaption>บทเรียน</figcaption></figure>
+<figure><img src="06-review.jpg"><figcaption>ทบทวนคำศัพท์</figcaption></figure>
+<figure><img src="07-clusters.jpg"><figcaption>หมวดคำศัพท์</figcaption></figure>
+<figure><img src="08-cluster-words.jpg"><figcaption>คำในหมวด</figcaption></figure>
+<figure><img src="09-alternative-review.jpg"><figcaption>Alternative Review</figcaption></figure>
+<figure><img src="10-profile.jpg"><figcaption>โปรไฟล์</figcaption></figure>
+<figure><img src="11-mobile-dashboard.jpg" style="aspect-ratio:1280/800;object-fit:contain;background:#eef2ee"><figcaption>Dashboard บนมือถือ</figcaption></figure>
+<figure><img src="12-admin-words.jpg"><figcaption>แอดมิน: รายการคำศัพท์</figcaption></figure>
+<figure><img src="13-admin-excel-check.jpg"><figcaption>แอดมิน: ตรวจไฟล์ Excel ของน้องก่อนนำเข้า</figcaption></figure>
+<figure><img src="14-live-api-docs.jpg"><figcaption>ระบบจริง: คู่มือ API</figcaption></figure>
+</div></html>
