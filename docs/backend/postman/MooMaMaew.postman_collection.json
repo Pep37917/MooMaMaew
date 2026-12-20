@@ -162,6 +162,123 @@
           ]
         },
         {
+          "name": "Auth Config",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "config"
+              ]
+            },
+            "description": "What the sign-in form should offer.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Google Login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/google",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "google"
+              ]
+            },
+            "description": "Sign in (or up) with Google. Links to an existing learner account with the same email.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"credential\": \"<ID token from Google's button>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/password/forgot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "password",
+                "forgot"
+              ]
+            },
+            "description": "Emails a reset link. Always 204, so it can't be used to find out who has an account.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/password/reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "password",
+                "reset"
+              ]
+            },
+            "description": "Sets the new password, signs every other device out and returns a fresh session.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uid\": \"<uid from the email link>\",\n  \"token\": \"<token from the email link>\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Refresh",
           "request": {
             "method": "POST",
@@ -408,12 +525,6 @@
                   "description": ""
                 },
                 {
-                  "key": "tone",
-                  "value": "mid",
-                  "disabled": true,
-                  "description": ""
-                },
-                {
                   "key": "page",
                   "value": "1",
                   "disabled": true,
@@ -427,7 +538,7 @@
                 }
               ]
             },
-            "description": "The Dictionary / Word Index: search (Thai, romanization, meaning), filter by cluster or tone, paged."
+            "description": "The Dictionary / Word Index: search (Thai or meaning, or an exact word id), filter by cluster, paged."
           }
         },
         {
@@ -753,7 +864,7 @@
             "description": "Grades and records one answer. Send it when the learner moves on (after the\nundo window), not on every Check press. Only the first answer while a word\nis due counts toward the schedule and accuracy; a missed word re-asked in\nthe same session is graded and logged but not counted again.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"submissionId\": \"{{$guid}}\",\n  \"word\": \"{{wordId}}\",\n  \"kind\": \"meaning\",\n  \"meaning\": \"work\",\n  \"tone\": \"mid\"\n}",
+              "raw": "{\n  \"submissionId\": \"{{$guid}}\",\n  \"word\": \"{{wordId}}\",\n  \"kind\": \"meaning\",\n  \"meaning\": \"work\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -992,7 +1103,7 @@
                 }
               ]
             },
-            "description": "All words including drafts. ?q= searches id, Thai, romanization and meaning."
+            "description": "All words including drafts, in import order. ?q= searches Thai and meaning, or an exact id."
           }
         },
         {
@@ -1014,7 +1125,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"id\": \"{{testWordId}}\",\n  \"thai\": \"ทดสอบ\",\n  \"roman\": \"thot-sop\",\n  \"tone\": \"low\",\n  \"definition\": \"test\",\n  \"en\": \"test\",\n  \"accepted\": [\n    \"test\",\n    \"exam\"\n  ],\n  \"clusters\": [\n    \"{{testClusterId}}\"\n  ],\n  \"typeTags\": [],\n  \"examples\": [\n    {\n      \"thai\": \"สอบทดสอบ\",\n      \"en\": \"take a test\"\n    }\n  ],\n  \"syllables\": [\n    {\n      \"thai\": \"ทด\",\n      \"roman\": \"thot\",\n      \"tone\": \"high\"\n    },\n    {\n      \"thai\": \"สอบ\",\n      \"roman\": \"sop\",\n      \"tone\": \"low\"\n    }\n  ],\n  \"status\": \"draft\"\n}",
+              "raw": "{\n  \"id\": \"{{testWordId}}\",\n  \"thai\": \"ทดสอบ\",\n  \"definition\": \"test\",\n  \"accepted\": [\n    \"exam\",\n    \"trial\"\n  ],\n  \"clusters\": [\n    \"{{testClusterId}}\"\n  ],\n  \"typeTags\": [],\n  \"examples\": [\n    {\n      \"thai\": \"สอบทดสอบ\",\n      \"en\": \"take a test\"\n    }\n  ],\n  \"status\": \"draft\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1060,10 +1171,10 @@
                 "{{testWordId}}"
               ]
             },
-            "description": "Replaces the whole word, including its examples, alternatives, syllables and components.",
+            "description": "Replaces the whole word, including its examples, alternatives and components.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"id\": \"{{testWordId}}\",\n  \"thai\": \"ทดสอบ\",\n  \"roman\": \"thot-sop\",\n  \"tone\": \"low\",\n  \"definition\": \"test (edited)\",\n  \"en\": \"test\",\n  \"accepted\": [\n    \"test\",\n    \"exam\"\n  ],\n  \"clusters\": [\n    \"{{testClusterId}}\"\n  ],\n  \"typeTags\": [],\n  \"examples\": [\n    {\n      \"thai\": \"สอบทดสอบ\",\n      \"en\": \"take a test\"\n    }\n  ],\n  \"syllables\": [\n    {\n      \"thai\": \"ทด\",\n      \"roman\": \"thot\",\n      \"tone\": \"high\"\n    },\n    {\n      \"thai\": \"สอบ\",\n      \"roman\": \"sop\",\n      \"tone\": \"low\"\n    }\n  ],\n  \"status\": \"draft\"\n}",
+              "raw": "{\n  \"id\": \"{{testWordId}}\",\n  \"thai\": \"ทดสอบ\",\n  \"definition\": \"test (edited)\",\n  \"accepted\": [\n    \"exam\",\n    \"trial\"\n  ],\n  \"clusters\": [\n    \"{{testClusterId}}\"\n  ],\n  \"typeTags\": [],\n  \"examples\": [\n    {\n      \"thai\": \"สอบทดสอบ\",\n      \"en\": \"take a test\"\n    }\n  ],\n  \"status\": \"draft\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1123,74 +1234,6 @@
               ]
             },
             "description": ""
-          }
-        },
-        {
-          "name": "Upload Syllable Audio",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/manage/syllable-audio",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "manage",
-                "syllable-audio"
-              ]
-            },
-            "description": "Recording of one syllable in one tone — what the tone quiz plays. `base` is\nthe romanization without tone marks (dtuu); marks are stripped if sent.\nUploading again replaces the old recording.",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "base",
-                  "type": "text",
-                  "value": "ngan"
-                },
-                {
-                  "key": "tone",
-                  "type": "text",
-                  "value": "mid"
-                },
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": [],
-                  "description": "Pick a file before sending."
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Audio Plan",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/manage/syllable-audio/plan",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "manage",
-                "syllable-audio",
-                "plan"
-              ],
-              "query": [
-                {
-                  "key": "includeDecoys",
-                  "value": "false",
-                  "disabled": true,
-                  "description": "Also count every other tone of each syllable (tone-quiz decoys)."
-                }
-              ]
-            },
-            "description": "How many recordings the word bank needs, counted in distinct syllable + tone\npairs (architecture doc 3.1) — the number to book studio time against."
           }
         },
         {

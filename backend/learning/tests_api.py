@@ -10,8 +10,8 @@ from django.utils import timezone
 
 from accounts.models import DailyActivity, User
 from content.models import (
-    AltPrompt, AltPromptGroup, AltPromptSolution, Cluster, Dictionary, Example, Notice, Syllable,
-    SyllableAudio, ThaiAlternative, Word, WordComponent,
+    AltPrompt, AltPromptGroup, AltPromptSolution, Cluster, Dictionary, Example, Notice,
+    ThaiAlternative, Word, WordComponent,
 )
 
 from . import grading
@@ -26,14 +26,16 @@ class GradingCasesTests(SimpleTestCase):
     def test_shared_cases(self):
         cases = json.loads((Path(__file__).parent / "grading_cases.json").read_text())["cases"]
         for c in cases:
-            meanings = grading.accepted_meanings(c["definition"], c["accepted"])
-            rule = grading.lesson_meaning_ok if c["rule"] == "lesson" else grading.review_meaning_ok
+            meanings = grading.accepted_meanings(c["definition"], c["accepted"], c.get("synonyms", []))
+            match = (grading.lesson_match if c["rule"] == "lesson" else grading.review_match)(c["typed"], meanings)
             with self.subTest(**c):
-                self.assertEqual(rule(c["typed"], meanings), c["expected"])
+                self.assertEqual(match is not None, c["expected"])
+                if c["expected"]:
+                    self.assertEqual(match == "typo", c.get("typo", False))
 
 
 def word(slug, thai, *, status=Word.Status.PUBLISHED, **kw):
-    defaults = {"roman": slug, "tone": "mid", "definition": slug}
+    defaults = {"definition": slug}
     defaults.update(kw)
     return Word.objects.create(slug=slug, thai=thai, status=status, **defaults)
 
@@ -128,9 +130,9 @@ class ContentApiTests(ApiTestCase):
         super().setUp()
         self.t = self.token()
         self.general = Cluster.objects.create(slug="general", name="General", icon="🧩")
-        self.tu = word("tu", "ตู้", roman="dtûu", tone="falling", definition="cabinet")
+        self.tu = word("tu", "ตู้", definition="cabinet")
         self.yen = word("yen", "เย็น", definition="cold", accepted=["cool"])
-        self.tuyen = word("tuyen", "ตู้เย็น", roman="dtûu-yen", tone="falling", definition="fridge",
+        self.tuyen = word("tuyen", "ตู้เย็น", definition="fridge",
                           gloss="fridge, refrigerator", accepted=["refrigerator"])
         word("draft", "ร่าง", status=Word.Status.DRAFT)
         for w in (self.tu, self.yen, self.tuyen):
@@ -139,24 +141,24 @@ class ContentApiTests(ApiTestCase):
         WordComponent.objects.create(compound=self.tuyen, component=self.yen, position=2)
         Example.objects.create(word=self.tuyen, thai="ช่วยปิดตู้เย็นด้วย", en="Please close the fridge")
         ThaiAlternative.objects.create(word=self.tuyen, thai="ตู้แช่", en="chiller")
-        Syllable.objects.create(word=self.tuyen, position=1, thai="ตู้", roman="dtûu", tone="falling")
-        SyllableAudio.objects.create(base="dtuu", tone="falling", audio_url="https://cdn.example/dtuu-falling.mp3")
 
     def test_list_search_filter_and_paging(self):
         r = self.call("get", "/words", token=self.t).json()
         self.assertEqual(r["count"], 3)  # draft hidden
         self.assertEqual(self.call("get", "/words", {"q": "fridge"}, token=self.t).json()["count"], 1)
         self.assertEqual(self.call("get", "/words", {"q": "ตู้"}, token=self.t).json()["count"], 2)
-        self.assertEqual(self.call("get", "/words", {"tone": "falling"}, token=self.t).json()["count"], 2)
+        self.assertEqual(self.call("get", "/words", {"q": "tuyen"}, token=self.t).json()["count"], 1)  # exact id
+        self.assertEqual(self.call("get", "/words", {"q": "tu"}, token=self.t).json()["count"], 1)     # not a prefix
         page = self.call("get", "/words", {"page": 2, "pageSize": 2}, token=self.t).json()
-        self.assertEqual((page["count"], [w["id"] for w in page["items"]]), (3, ["yen"]))
+        self.assertEqual((page["count"], [w["id"] for w in page["items"]]), (3, ["tuyen"]))  # import order
 
     def test_word_detail_shape(self):
         w = self.call("get", "/words/tuyen", token=self.t).json()
         self.assertEqual(w["en"], "fridge, refrigerator")
         self.assertEqual([c["id"] for c in w["components"]], ["tu", "yen"])
         self.assertEqual(w["thaiAlt"], [{"thai": "ตู้แช่", "en": "chiller"}])
-        self.assertEqual(w["syllables"][0]["audioUrl"], "https://cdn.example/dtuu-falling.mp3")
+        self.assertNotIn("tone", w)
+        self.assertNotIn("roman", w)
         self.assertEqual(w["clusterTags"], [{"cluster": "general", "label": "General"}])
         self.assertEqual((w["pct"], w["note"], w["userSyns"]), (0, None, []))
         yen = self.call("get", "/words/yen", token=self.t).json()
@@ -198,12 +200,12 @@ class LearningFlowTests(ApiTestCase):
         self.t = self.token()
         self.user = User.objects.get(email="learner@example.com")
         c = Cluster.objects.create(slug="food", name="Food", icon="🍜", accent_to="#123456")
-        for slug, thai, tone in [("kin", "กิน", "mid"), ("nam", "น้ำ", "high"), ("muu", "หมู", "rising")]:
-            word(slug, thai, tone=tone, definition={"kin": "eat", "nam": "water", "muu": "pig"}[slug]).clusters.add(c)
+        for slug, thai in [("kin", "กิน"), ("nam", "น้ำ"), ("muu", "หมู")]:
+            word(slug, thai, definition={"kin": "eat", "nam": "water", "muu": "pig"}[slug]).clusters.add(c)
 
-    def answer(self, word_id, meaning, tone, kind="meaning", sid=None):
+    def answer(self, word_id, meaning, kind="meaning", sid=None):
         return self.call("post", "/answers", {"submissionId": str(sid or uuid.uuid4()), "word": word_id,
-                                              "kind": kind, "meaning": meaning, "tone": tone}, token=self.t)
+                                              "kind": kind, "meaning": meaning}, token=self.t)
 
     def test_lesson_to_review_flow(self):
         lesson = self.call("get", "/lessons/next", {"limit": 2}, token=self.t).json()
@@ -214,34 +216,58 @@ class LearningFlowTests(ApiTestCase):
         queue = self.call("get", "/reviews/next", token=self.t).json()
         self.assertEqual(sorted(w["id"] for w in queue["words"]), ["kin", "nam"])
 
-        ok = self.answer("kin", "Eat!", "mid").json()
+        ok = self.answer("kin", "Eat!").json()
         self.assertTrue(ok["correct"] and ok["scheduled"])
         self.assertGreater(ok["pct"], 0)
         self.assertEqual(ok["reviewsRemaining"], 1)
 
-        miss = self.answer("nam", "fire", "low").json()
-        self.assertEqual((miss["correct"], miss["meaningCorrect"], miss["toneCorrect"], miss["correctTone"]),
-                         (False, False, False, "high"))
+        miss = self.answer("nam", "fire").json()
+        self.assertEqual((miss["correct"], miss["meaningCorrect"], miss["acceptedAnswers"]), (False, False, ["water"]))
         # Re-asked in the same session: graded, logged, but not counted again.
-        again = self.answer("nam", "water", "high").json()
+        again = self.answer("nam", "water").json()
         self.assertTrue(again["correct"])
         self.assertFalse(again["scheduled"])
         p = WordProgress.objects.get(user=self.user, word__slug="nam")
-        self.assertEqual((p.meaning_attempts, p.meaning_correct, p.reps), (1, 0, 0))
+        self.assertEqual((p.meaning_attempts, p.meaning_correct, p.stage), (1, 0, 0))
         self.assertEqual(ReviewAnswer.objects.filter(user=self.user).count(), 3)
+
+    def test_own_synonym_and_small_typo_count_as_correct(self):
+        self.call("post", "/lessons/complete", {"words": ["nam"]}, token=self.t)
+        self.assertFalse(self.answer("nam", "liquid", kind="lesson").json()["correct"])
+        self.call("post", "/words/nam/synonyms", {"text": "liquid"}, token=self.t)
+        r = self.answer("nam", "Liquid").json()
+        self.assertEqual((r["correct"], r["typo"], r["acceptedAnswers"]), (True, False, ["water", "liquid"]))
+        r = self.answer("nam", "watr", kind="lesson").json()
+        self.assertEqual((r["correct"], r["typo"]), (True, True))
+        # Another learner's synonym doesn't count for me.
+        other = self.token("other@example.com")
+        self.call("post", "/lessons/complete", {"words": ["nam"]}, token=other)
+        r = self.call("post", "/answers", {"submissionId": str(uuid.uuid4()), "word": "nam", "kind": "meaning",
+                                          "meaning": "liquid"}, token=other).json()
+        self.assertFalse(r["correct"])
+
+    def test_five_correct_reviews_reach_sunset_and_leave_the_queue(self):
+        self.call("post", "/lessons/complete", {"words": ["kin"]}, token=self.t)
+        for stage in range(1, 6):
+            WordProgress.objects.filter(user=self.user, word__slug="kin").update(due_at=timezone.now())
+            r = self.answer("kin", "eat").json()
+            self.assertEqual((r["scheduled"], r["pct"]), (True, stage * 20))
+        self.assertIsNone(r["nextDueAt"])
+        self.assertEqual(self.call("get", "/reviews/next", token=self.t).json()["remaining"], 0)
+        self.assertFalse(self.answer("kin", "eat").json()["scheduled"])  # Sunset: graded, never rescheduled
 
     def test_lesson_answers_use_forgiving_rule_and_dont_schedule(self):
         self.call("post", "/lessons/complete", {"words": ["kin"]}, token=self.t)
-        r = self.answer("kin", "to eat rice", "mid", kind="lesson").json()
+        r = self.answer("kin", "to eat rice", kind="lesson").json()
         self.assertTrue(r["correct"])
         self.assertFalse(r["scheduled"])
-        r = self.answer("kin", "to eat rice", "mid", kind="meaning").json()
+        r = self.answer("kin", "to eat rice", kind="meaning").json()
         self.assertFalse(r["meaningCorrect"])  # review rule is exact
 
     def test_duplicate_submission_is_409(self):
         sid = uuid.uuid4()
-        self.assertEqual(self.answer("kin", "eat", "mid", sid=sid).status_code, 200)
-        r = self.answer("kin", "eat", "mid", sid=sid)
+        self.assertEqual(self.answer("kin", "eat", sid=sid).status_code, 200)
+        r = self.answer("kin", "eat", sid=sid)
         self.assertEqual((r.status_code, r.json()["error"]["code"]), (409, "duplicate_submission"))
 
     def test_complete_rejects_unknown_words(self):
@@ -252,7 +278,7 @@ class LearningFlowTests(ApiTestCase):
     def test_dashboard(self):
         Notice.objects.create(version="6.9", published_on=timezone.localdate(), items=["New lesson pipeline"])
         self.call("post", "/lessons/complete", {"words": ["kin", "nam"]}, token=self.t)
-        self.answer("kin", "eat", "mid")
+        self.answer("kin", "eat")
         p = WordProgress.objects.get(user=self.user, word__slug="nam")
         p.meaning_attempts, p.meaning_correct = 4, 1
         p.save()

@@ -6,8 +6,6 @@ per-learner fields (pct, stats, note, userSyns, dictionaries), which live in
 the `learning` app. Column-for-column it matches the Excel import template in
 docs/import-template/.
 """
-import unicodedata
-
 from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
@@ -16,7 +14,7 @@ from .validators import validate_audio
 
 slug_validator = RegexValidator(
     r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
-    "Lowercase letters, digits and single hyphens only, e.g. tuyen or nam-yen.",
+    "Lowercase letters, digits and single hyphens only, e.g. 101 or nam-yen.",
 )
 
 
@@ -25,14 +23,6 @@ def public_media_url(field_file):
     if not field_file:
         return None
     return settings.MEDIA_PUBLIC_URL.rstrip("/") + "/" + field_file.name
-
-
-class Tone(models.TextChoices):
-    MID = "mid", "Mid"
-    LOW = "low", "Low"
-    FALLING = "falling", "Falling"
-    HIGH = "high", "High"
-    RISING = "rising", "Rising"
 
 
 class Cluster(models.Model):
@@ -74,16 +64,16 @@ class Word(models.Model):
     # Identity
     slug = models.SlugField(
         max_length=80, unique=True, validators=[slug_validator],
-        help_text="Stable key used by the import file and the API. Never change it once learners exist.",
+        help_text="Stable key used by the import file and the API, usually a running number (1, 2, 3…). "
+                  "Never change it once learners exist.",
     )
     thai = models.CharField(max_length=100)
-    roman = models.CharField(max_length=120, help_text="e.g. dtûu-yen")
-    tone = models.CharField(max_length=8, choices=Tone.choices, help_text="Tone of the first syllable.")
 
     # Meaning
-    definition = models.CharField(max_length=120, help_text="Single short primary meaning; always accepted.")
+    definition = models.CharField(max_length=120, help_text="Main meaning (import column meaning_1); always accepted.")
     gloss = models.CharField(max_length=200, blank=True, help_text="Display gloss (frontend `en`). Falls back to definition.")
-    accepted = models.JSONField(default=list, blank=True, help_text="Other English answers the quiz accepts.")
+    accepted = models.JSONField(default=list, blank=True,
+                                help_text="Other meanings the quiz accepts (import columns meaning_2, meaning_3).")
     eng_alt = models.JSONField(default=list, blank=True, help_text="Other English renderings.")
     explanation = models.TextField(blank=True)
 
@@ -105,7 +95,7 @@ class Word(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["slug"]
+        ordering = ["id"]  # import order; ids are often numbers, where "10" sorts before "2"
         indexes = [models.Index(fields=["thai"]), models.Index(fields=["status"])]
 
     def __str__(self):
@@ -157,53 +147,6 @@ class ThaiAlternative(models.Model):
 
     class Meta:
         ordering = ["word", "position"]
-
-
-def base_roman(roman):
-    """Strip tone diacritics: 'dtûu' → 'dtuu'. The same base in 5 tones shares one audio set."""
-    decomposed = unicodedata.normalize("NFD", roman.strip().lower())
-    return "".join(c for c in decomposed if not unicodedata.combining(c))
-
-
-class Syllable(models.Model):
-    word = models.ForeignKey(Word, on_delete=models.CASCADE, related_name="syllables")
-    position = models.PositiveSmallIntegerField()
-    thai = models.CharField(max_length=20)
-    roman = models.CharField(max_length=30)
-    tone = models.CharField(max_length=8, choices=Tone.choices)
-
-    class Meta:
-        ordering = ["word", "position"]
-        constraints = [models.UniqueConstraint(fields=["word", "position"], name="unique_syllable_position")]
-
-    @property
-    def base(self):
-        return base_roman(self.roman)
-
-
-class SyllableAudio(models.Model):
-    """
-    One recording per (syllable base, tone) — architecture doc 3.1: audio is keyed by
-    syllable and tone, not by word, so tone-quiz decoys can reuse it. Files live in
-    object storage behind a CDN; only the URL is stored here.
-    """
-
-    base = models.CharField(max_length=30, help_text="Romanization without tone marks, e.g. dtuu")
-    tone = models.CharField(max_length=8, choices=Tone.choices)
-    file = models.FileField(upload_to="audio/syllables/", blank=True, validators=[validate_audio],
-                            help_text="Upload a recording, or give an external URL below.")
-    audio_url = models.URLField(blank=True, help_text="External recording (used only if no file is uploaded).")
-
-    @property
-    def url(self):
-        return public_media_url(self.file) or self.audio_url or None
-
-    class Meta:
-        ordering = ["base", "tone"]
-        constraints = [models.UniqueConstraint(fields=["base", "tone"], name="unique_syllable_audio")]
-
-    def __str__(self):
-        return f"{self.base} ({self.tone})"
 
 
 class Dictionary(models.Model):

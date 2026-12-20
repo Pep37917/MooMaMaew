@@ -12,12 +12,28 @@ from pydantic import EmailStr, Field
 
 from config.errors import ApiError
 
-from . import tokens
+from . import google, password_reset, tokens
 from .auth import jwt_auth
 from .models import User
 
 router = Router(tags=["auth"])
-auth_throttle = [AnonRateThrottle("10/min")]
+
+
+# Each limit counts on its own, per IP: people sharing a connection shouldn't use
+# up each other's sign-ins just by having the app open.
+class SignInThrottle(AnonRateThrottle):
+    scope = "sign_in"
+
+
+class RefreshThrottle(AnonRateThrottle):
+    scope = "refresh"
+
+
+class ResetMailThrottle(AnonRateThrottle):
+    scope = "reset_mail"
+
+
+auth_throttle = [SignInThrottle("10/min")]
 
 
 class SignUpIn(Schema):
@@ -54,16 +70,20 @@ def _tokens(user):
     return {**tokens.issue_pair(user), "user": user}
 
 
+def _check_password(password, user):
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as e:
+        raise ApiError(422, "validation_error", "Password is too weak.",
+                       [{"field": "password", "message": m} for m in e.messages])
+
+
 @router.post("/signup", response={201: TokensOut}, auth=None, throttle=auth_throttle)
 def signup(request, payload: SignUpIn):
     email = payload.email.lower()
     if User.objects.filter(email=email).exists():
         raise ApiError(409, "email_taken", "An account with this email already exists.")
-    try:
-        validate_password(payload.password, User(email=email, name=payload.name))
-    except DjangoValidationError as e:
-        raise ApiError(422, "validation_error", "Password is too weak.",
-                       [{"field": "password", "message": m} for m in e.messages])
+    _check_password(payload.password, User(email=email, name=payload.name))
     user = User.objects.create_user(email, payload.password, name=payload.name.strip())
     return 201, _tokens(user)
 
@@ -91,7 +111,68 @@ def login(request, payload: SignInIn):
     return _tokens(user)
 
 
-@router.post("/refresh", response=TokensOut, auth=None, throttle=auth_throttle)
+class AuthConfigOut(Schema):
+    googleClientId: str | None = Field(description="Null while Google sign-in is not set up.")
+    passwordReset: bool
+
+
+@router.get("/config", response=AuthConfigOut, auth=None)
+def auth_config(request):
+    """What the sign-in form should offer."""
+    return {"googleClientId": settings.GOOGLE_CLIENT_ID or None, "passwordReset": settings.PASSWORD_RESET_ENABLED}
+
+
+class GoogleIn(Schema):
+    credential: str = Field(max_length=4096, description="The ID token from Google's sign-in button.")
+
+
+class GoogleOut(TokensOut):
+    created: bool = Field(description="True when this sign-in created the account.")
+
+
+@router.post("/google", response=GoogleOut, auth=None, throttle=auth_throttle)
+def google_login(request, payload: GoogleIn):
+    """Sign in (or up) with Google. Links to an existing learner account with the same email."""
+    if not settings.GOOGLE_CLIENT_ID:
+        raise ApiError(503, "not_configured", "Google sign-in is not available yet.")
+    user, created = google.user_from_claims(google.verify(payload.credential))
+    return {**_tokens(user), "created": created}
+
+
+class ForgotIn(Schema):
+    email: EmailStr
+
+
+class ResetIn(Schema):
+    uid: str = Field(max_length=64)
+    token: str = Field(max_length=128)
+    password: str = Field(max_length=128)
+
+
+@router.post("/password/forgot", response={204: None}, auth=None, throttle=[ResetMailThrottle("5/min")])
+def forgot_password(request, payload: ForgotIn):
+    """Emails a reset link. Always 204, so it can't be used to find out who has an account."""
+    if not settings.PASSWORD_RESET_ENABLED:
+        raise ApiError(503, "not_configured", "Password reset is not available yet.")
+    password_reset.request_reset(payload.email)
+    return 204, None
+
+
+@router.post("/password/reset", response=TokensOut, auth=None, throttle=auth_throttle)
+def reset_password(request, payload: ResetIn):
+    """Sets the new password, signs every other device out and returns a fresh session."""
+    user = password_reset.user_for(payload.uid, payload.token)
+    if not user:
+        raise ApiError(400, "reset_link_invalid", "This link has expired or was already used. Ask for a new one.")
+    _check_password(payload.password, user)
+    user.set_password(payload.password)
+    user.email_verified = True  # the link reached their inbox
+    user.save()
+    cache.delete(_failures_key(user.email))
+    return _tokens(user)
+
+
+@router.post("/refresh", response=TokensOut, auth=None, throttle=[RefreshThrottle("120/min")])
 def refresh(request, payload: RefreshIn):
     pair = tokens.rotate(payload.refresh)
     user = tokens.user_from_access(pair["access"])

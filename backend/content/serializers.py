@@ -2,10 +2,10 @@
 Word payloads in the exact shape of the frontend's src/data/words.js, so the
 React screens can swap the import for a fetch without renaming fields.
 
-Two deliberate differences, both from the backend model:
-- `compositions` is split into `components` (words this one is built from)
-  and `compounds` (longer words built from this one).
-- `syllables` is new: per-syllable tone plus the audio URL for the tone quiz.
+One deliberate difference: `compositions` is split into `components` (words
+this one is built from) and `compounds` (longer words built from this one).
+The prototype's `roman` and `tone` are gone: the app has no tone quiz and shows
+no romanization.
 """
 from typing import Optional
 
@@ -14,7 +14,7 @@ from ninja import Schema
 
 from learning.models import UserDictionary, UserSynonym, WordNote, WordProgress
 
-from .models import Cluster, SyllableAudio, Word, WordComponent, base_roman
+from .models import Cluster, Word, WordComponent
 
 
 # ── schemas ──────────────────────────────────────────────────────────────────
@@ -40,13 +40,6 @@ class ExampleOut(Schema):
     en: str
 
 
-class SyllableOut(Schema):
-    thai: str
-    roman: str
-    tone: str
-    audioUrl: Optional[str] = None
-
-
 class StatsOut(Schema):
     meaningCorrect: int
     altReviewCorrect: int
@@ -62,8 +55,6 @@ class DictionaryLinkOut(Schema):
 class WordSummaryOut(Schema):
     id: str
     thai: str
-    roman: str
-    tone: str
     en: str
     definition: str
     clusterTags: list[ClusterTagOut]
@@ -82,7 +73,6 @@ class WordOut(WordSummaryOut):
     compounds: list[WordRefOut]
     finalConsonant: Optional[str] = None
     examples: list[ExampleOut]
-    syllables: list[SyllableOut]
     stats: StatsOut
     note: Optional[str] = None
     dictionaries: list[DictionaryLinkOut]
@@ -96,7 +86,7 @@ def summary_queryset():
 
 def detail_queryset():
     return summary_queryset().prefetch_related(
-        "examples", "thai_alternatives", "syllables",
+        "examples", "thai_alternatives",
         Prefetch("component_links", queryset=WordComponent.objects.select_related("component")),
         Prefetch("compound_links", queryset=WordComponent.objects.select_related("compound")),
     )
@@ -114,8 +104,7 @@ def progress_map(user, words):
 
 def summary(word, progress=None):
     return {
-        "id": word.slug, "thai": word.thai, "roman": word.roman, "tone": word.tone,
-        "en": word.display_gloss, "definition": word.definition,
+        "id": word.slug, "thai": word.thai, "en": word.display_gloss, "definition": word.definition,
         "clusterTags": [{"cluster": c.slug, "label": c.name} for c in word.clusters.all()],
         "typeTags": [t.name for t in word.type_tags.all()],
         "pct": progress.pct if progress else 0,
@@ -125,10 +114,6 @@ def summary(word, progress=None):
 def detail(word, user):
     progress = WordProgress.objects.filter(user=user, word=word).first()
     note = WordNote.objects.filter(user=user, word=word).values_list("text", flat=True).first()
-    audio = {
-        (a.base, a.tone): a.url
-        for a in SyllableAudio.objects.filter(base__in=[base_roman(s.roman) for s in word.syllables.all()])
-    }
     dictionaries = [
         {"id": ud.dictionary.slug, "name": ud.dictionary.name, "kind": ud.dictionary.kind,
          "url": ud.dictionary.url_for(word)}
@@ -147,10 +132,6 @@ def detail(word, user):
                       if link.compound.status == Word.Status.PUBLISHED],
         "finalConsonant": word.final_consonant or None,
         "examples": [{"thai": e.thai, "en": e.en} for e in word.examples.all()],
-        "syllables": [
-            {"thai": s.thai, "roman": s.roman, "tone": s.tone, "audioUrl": audio.get((s.base, s.tone)) or None}
-            for s in word.syllables.all()
-        ],
         "stats": progress.stats if progress else {"meaningCorrect": 0, "altReviewCorrect": 0},
         "note": note,
         "dictionaries": dictionaries,

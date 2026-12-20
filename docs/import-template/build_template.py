@@ -1,44 +1,56 @@
-"""Build the MooMaMaew word-bank import template (.xlsx)."""
+"""Build the MooMaMaew word-bank import template (.xlsx).
+
+    python build_template.py MooMaMaew-word-import-template.xlsx
+
+Column names (English) must match backend/content/importer.py SCHEMA; all text
+meant for the content team is Thai.
+"""
 import sys
+
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-from openpyxl.worksheet.datavalidation import DataValidation
-from openpyxl.formatting.rule import FormulaRule
 from openpyxl.comments import Comment
+from openpyxl.formatting.rule import FormulaRule
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.worksheet.datavalidation import DataValidation
 
 OUT = sys.argv[1]
 FONT = "Arial"
-MAX_ROW = 5000  # validation / formatting range per sheet
+MAX_ROW = 5000   # validation / formatting range per sheet
+INPUT_ROWS = 200  # pale-yellow rows prepared for typing (and word_thai formulas)
 
-REQ_FILL = PatternFill("solid", fgColor="2E7D32")   # required header: dark green
-OPT_FILL = PatternFill("solid", fgColor="90A4AE")   # optional header: grey-blue
+REQ_FILL = PatternFill("solid", fgColor="2E7D32")    # required header: dark green
+OPT_FILL = PatternFill("solid", fgColor="90A4AE")    # optional header: grey-blue
+AUTO_FILL = PatternFill("solid", fgColor="E3F2FD")   # filled in by a formula: pale blue
 INPUT_FILL = PatternFill("solid", fgColor="FFF9C4")  # cells to fill in: pale yellow
-DUP_FILL = PatternFill("solid", fgColor="FFCDD2")   # problem highlight: pale red
+DUP_FILL = PatternFill("solid", fgColor="FFCDD2")    # problem highlight: pale red
 EX_FONT = Font(name=FONT, color="757575", italic=True)
 BODY = Font(name=FONT)
+AUTO_FONT = Font(name=FONT, color="1565C0")
 HEAD = Font(name=FONT, bold=True, color="FFFFFF")
 thin = Side(style="thin", color="CFD8DC")
 BORDER = Border(left=thin, right=thin, top=thin, bottom=thin)
 
-TONES = ["mid", "low", "falling", "high", "rising"]
 TYPE_TAGS = ["Noun", "Verb", "Adjective", "Adverb", "Common Use", "Slang"]
 CLUSTERS = [
     ("work", "Work", "💼"), ("school", "School", "🎒"), ("general", "General", "🧩"),
     ("food", "Food", "🍜"), ("travel", "Travel", "✈️"), ("family", "Family", "👨‍👩‍👧"),
 ]
+# Formula that shows the Thai word for the id typed in column A of the same row.
+WORD_THAI = '=IF($A{r}="","",IFERROR(INDEX(Words!$B$2:$B${max},MATCH($A{r},Words!$A$2:$A${max},0)),"ไม่พบเลขนี้"))'
 
 wb = Workbook()
 
 
-def build_sheet(ws, cols, examples):
-    """cols: list of (header, required, width, note). Writes header, examples, styling."""
-    for c, (name, req, width, note) in enumerate(cols, start=1):
+def build_sheet(ws, cols, examples, auto_col=None):
+    """cols: (header, kind, width, note); kind is "req", "opt" or "auto" (formula)."""
+    for c, (name, kind, width, note) in enumerate(cols, start=1):
         cell = ws.cell(row=1, column=c, value=name)
         cell.font = HEAD
-        cell.fill = REQ_FILL if req else OPT_FILL
+        cell.fill = {"req": REQ_FILL, "opt": OPT_FILL, "auto": OPT_FILL}[kind]
         cell.alignment = Alignment(horizontal="center", vertical="center")
         cell.border = BORDER
-        cell.comment = Comment(("REQUIRED. " if req else "Optional. ") + note, "MooMaMaew")
+        label = {"req": "ต้องกรอก · ", "opt": "ไม่กรอกก็ได้ · ", "auto": "ขึ้นเอง ไม่ต้องพิมพ์ · "}[kind]
+        cell.comment = Comment(label + note, "MooMaMaew", width=320, height=140)
         ws.column_dimensions[cell.column_letter].width = width
     for r, row in enumerate(examples, start=2):
         for c, val in enumerate(row, start=1):
@@ -46,218 +58,197 @@ def build_sheet(ws, cols, examples):
             cell.font = EX_FONT
             cell.border = BORDER
             cell.alignment = Alignment(vertical="top", wrap_text=True)
-    # Pale-yellow input area below the examples, plain font for real data.
-    for r in range(len(examples) + 2, len(examples) + 52):
+    for r in range(len(examples) + 2, len(examples) + 2 + INPUT_ROWS):
         for c in range(1, len(cols) + 1):
             cell = ws.cell(row=r, column=c)
-            cell.fill = INPUT_FILL
-            cell.font = BODY
-            cell.border = BORDER
+            cell.fill, cell.font, cell.border = INPUT_FILL, BODY, BORDER
+    if auto_col:
+        for r in range(2, len(examples) + 2 + INPUT_ROWS):
+            cell = ws.cell(row=r, column=auto_col, value=WORD_THAI.format(r=r, max=MAX_ROW))
+            cell.fill, cell.font = AUTO_FILL, AUTO_FONT
     ws.freeze_panes = "B2"
     ws.row_dimensions[1].height = 22
 
 
-def add_list_validation(ws, col_letter, formula, prompt):
-    dv = DataValidation(type="list", formula1=formula, allow_blank=True,
-                        showErrorMessage=True, errorTitle="Not an allowed value",
-                        error=prompt, promptTitle="Pick from the list", prompt=prompt)
+def add_list_validation(ws, col_letter, formula, prompt, strict=True):
+    dv = DataValidation(type="list", formula1=formula, allow_blank=True, showErrorMessage=strict,
+                        errorTitle="ค่านี้ไม่อยู่ในรายการ", error=prompt, promptTitle="เลือกจากรายการ", prompt=prompt)
     dv.showInputMessage = True
     ws.add_data_validation(dv)
     dv.add(f"{col_letter}2:{col_letter}{MAX_ROW}")
 
 
 def highlight_missing(ws, cols):
-    """Red fill on a required cell left blank when the row has any data."""
-    last = ws.cell(row=1, column=len(cols)).column_letter
-    for c, (_, req, _, _) in enumerate(cols, start=1):
-        if not req:
+    """Red fill on a required cell left blank when the row has anything typed (formula columns ignored)."""
+    typed = [ws.cell(row=1, column=c).column_letter for c, col in enumerate(cols, 1) if col[1] != "auto"]
+    any_typed = "+".join(f'LEN(TRIM(${L}2))' for L in typed)
+    for c, (_, kind, _, _) in enumerate(cols, start=1):
+        if kind != "req":
             continue
         L = ws.cell(row=1, column=c).column_letter
         ws.conditional_formatting.add(
-            f"{L}2:{L}{MAX_ROW}",
-            FormulaRule(formula=[f'AND(COUNTA($A2:${last}2)>0,LEN(TRIM({L}2))=0)'], fill=DUP_FILL))
+            f"{L}2:{L}{MAX_ROW}", FormulaRule(formula=[f"AND({any_typed}>0,LEN(TRIM({L}2))=0)"], fill=DUP_FILL))
 
 
-# ── README ───────────────────────────────────────────────────────────────────
+def highlight_duplicates(ws, col="A"):
+    ws.conditional_formatting.add(
+        f"{col}2:{col}{MAX_ROW}",
+        FormulaRule(formula=[f'AND({col}2<>"",COUNTIF(${col}$2:${col}${MAX_ROW},{col}2)>1)'], fill=DUP_FILL))
+
+
+# ── README (ภาษาไทย) ──────────────────────────────────────────────────────────
 ws = wb.active
 ws.title = "README"
 readme = [
-    ("MooMaMaew — Word Bank Import Template", "title"),
-    ("Template version 1.0 · column names and formats below are fixed. Do not rename, reorder or delete columns.", "sub"),
+    ("MooMaMaew — ไฟล์กรอกคำศัพท์", "title"),
+    ("เวอร์ชัน 2 · ชื่อหัวคอลัมน์ (ภาษาอังกฤษ) ห้ามเปลี่ยน ห้ามลบ เพราะระบบอ่านจากชื่อพวกนี้", "sub"),
     ("", None),
-    ("HOW TO FILL IT IN", "h"),
-    ("1. Fill one row per word in the Words sheet. Pale-yellow cells are where you type.", None),
-    ("2. Green headers are REQUIRED. Grey headers are optional. Hover a header to see its rules.", None),
-    ("3. The grey italic rows at the top of each sheet are examples from the current app. Delete them before importing.", None),
-    ("4. Lists inside one cell are separated by a pipe  |  e.g.  refrigerator | icebox   (spaces around | are ignored).", None),
-    ("5. A required cell left empty turns red. A duplicate id turns red too.", None),
-    ("6. Save as .xlsx and upload it in the admin: Words → Import from Excel. The file is checked first and nothing is saved until you confirm.", None),
-    ("7. Re-importing is safe: words are matched by id and updated. For each word in the file, its examples, alternatives, syllables", None),
-    ("    and components are replaced by what the file lists. Words not in the file are left untouched, never deleted.", None),
-    ("8. Examples, ThaiAlternatives and Syllables rows must belong to a word that is in the Words sheet of the same file.", None),
+    ("วิธีกรอก", "h"),
+    ("1. กรอกคำศัพท์ในแท็บ Words บรรทัดละ 1 คำ พิมพ์ในช่องสีเหลือง", None),
+    ("2. หัวคอลัมน์สีเขียว = ต้องกรอก   สีเทา = ไม่กรอกก็ได้   เอาเมาส์ชี้ที่หัวคอลัมน์จะมีคำอธิบายขึ้นมา", None),
+    ("3. แถวตัวเอียงสีเทาด้านบนเป็นตัวอย่าง (ใช้เลข 901 ขึ้นไป) ลบทิ้งก่อนส่งได้เลย ถ้าไม่ได้ลบ เดี๋ยวทีมลบให้", None),
+    ("4. ช่องที่ขึ้นสีแดง = ลืมกรอกช่องที่ต้องกรอก หรือใส่เลข id ซ้ำ", None),
     ("", None),
-    ("SHEETS", "h"),
-    ("Words  — one row per word. The id column is the key every other sheet refers to.", None),
-    ("Examples  — example sentences. One row per sentence; word_id must match an id in Words. Shown in row order.", None),
-    ("ThaiAlternatives  — Thai synonyms / alternatives, with an optional English gloss each.", None),
-    ("Syllables  — each word split into syllables with its tone. Used to plan audio recordings (see below).", None),
-    ("Clusters  — the topic groups. A word's clusters column must only use ids listed here.", None),
-    ("Lists  — allowed values for tone and type tags. Read-only reference; ask the developer to add new values.", None),
+    ("เลขประจำคำ (id)", "h"),
+    ("• ใส่ตัวเลขเรียงเองได้เลย 1, 2, 3, … ห้ามซ้ำกัน", None),
+    ("• ใส่แล้วห้ามเปลี่ยน เพราะความคืบหน้าของผู้เรียนผูกกับเลขนี้", None),
+    ("• คำที่สะกดเป็นภาษาอังกฤษเหมือนกัน เช่น ไม่ กับ ไม้ ไม่มีปัญหา เพราะแต่ละคำมีเลขของตัวเอง", None),
     ("", None),
-    ("ID RULES", "h"),
-    ("Lowercase a–z, digits and hyphens only, e.g.  tuyen, nam-yen, kin. Unique across the whole bank. Never change an id once imported:", None),
-    ("learner progress is stored against it.", None),
+    ("ความหมาย", "h"),
+    ("• meaning_1 = ความหมายหลัก (ต้องกรอก) เป็นคำที่โชว์ในแอป", None),
+    ("• meaning_2 และ meaning_3 = ความหมายอื่นถ้ามี   ช่องละ 1 ความหมาย", None),
+    ("• ผู้เรียนพิมพ์ตอบตรงกับช่องไหนก็ได้ นับว่าถูกหมด", None),
     ("", None),
-    ("WHAT IS NOT IN THIS TEMPLATE (on purpose)", "h"),
-    ("Mastery %, quiz stats, personal notes, personal synonyms and linked dictionaries belong to each learner, not to the word.", None),
-    ("They are created by the app per user account and are never imported.", None),
-    ("Cluster colours and layout are design settings, edited in the admin panel, not here.", None),
+    ("หมวด และช่องที่ใส่ได้หลายค่า", "h"),
+    ("• clusters = หมวดของคำ ใช้รหัสจากแท็บ Clusters เช่น food   ถ้าอยู่หลายหมวดให้คั่นด้วย |  เช่น  general | travel", None),
+    ("• type_tags และ components ก็คั่นด้วย | เหมือนกัน", None),
     ("", None),
-    ("AUDIO", "h"),
-    ("Audio is recorded per syllable + tone, not per word. The Syllables sheet lets us count exactly how many distinct", None),
-    ("syllable/tone recordings the bank needs before studio time is booked. Whether tone-quiz decoys (the same syllable in", None),
-    ("other tones, often not real words) must also be recorded is still an open decision.", None),
+    ("แท็บอื่น ๆ", "h"),
+    ("Examples = ประโยคตัวอย่าง   ThaiAlternatives = คำไทยที่ใช้แทนกันได้", None),
+    ("• ใส่เลขคำในช่อง word_id แล้วช่อง word_thai (สีฟ้า) จะขึ้นคำไทยให้เอง ใช้เช็กว่าใส่เลขถูกคำไหม", None),
+    ("• ถ้าขึ้นว่า \"ไม่พบเลขนี้\" แปลว่ายังไม่มีเลขนั้นในแท็บ Words", None),
+    ("Clusters = รายชื่อหมวด เพิ่มหมวดใหม่ได้ที่นี่   Lists = ค่าที่ใช้ได้ของ type_tags (อยากเพิ่มบอกทีมก่อน)", None),
     ("", None),
-    ("COLOUR KEY", "h"),
+    ("ส่งไฟล์", "h"),
+    ("• บันทึกเป็น .xlsx แล้วส่งมา   ถ้ากรอกใน Google Sheets: ไฟล์ → ดาวน์โหลด → Microsoft Excel (.xlsx)", None),
+    ("• ระบบตรวจไฟล์ให้ก่อน ถ้ามีจุดผิด จะบอกว่าแถวไหน ช่องไหน และยังไม่บันทึกอะไรจนกว่าจะผ่านหมด", None),
+    ("• ส่งไฟล์ซ้ำได้ ระบบจับคู่ตามเลข id = แก้คำเดิม ไม่สร้างซ้ำ   คำที่ไม่อยู่ในไฟล์จะไม่ถูกลบ", None),
+    ("", None),
+    ("ไม่ต้องใส่ในไฟล์นี้", "h"),
+    ("• เปอร์เซ็นต์ความจำ, สถิติ, โน้ตส่วนตัว — ระบบสร้างให้ผู้เรียนแต่ละคนเอง", None),
+    ("• เสียง — อัดคำละ 1 ไฟล์ แล้วอัปโหลดทีหลังในหน้าแอดมิน", None),
+    ("• สีและหน้าตาของหมวด — ตั้งในหน้าแอดมิน", None),
+    ("", None),
+    ("สีในไฟล์", "h"),
 ]
 for r, (text, kind) in enumerate(readme, start=1):
     cell = ws.cell(row=r, column=1, value=text)
-    if kind == "title":
-        cell.font = Font(name=FONT, bold=True, size=16, color="2E7D32")
-    elif kind == "sub":
-        cell.font = Font(name=FONT, italic=True, color="616161")
-    elif kind == "h":
-        cell.font = Font(name=FONT, bold=True, size=12)
-    else:
-        cell.font = BODY
+    cell.font = {"title": Font(name=FONT, bold=True, size=16, color="2E7D32"),
+                 "sub": Font(name=FONT, italic=True, color="616161"),
+                 "h": Font(name=FONT, bold=True, size=12)}.get(kind, BODY)
 r = len(readme) + 1
 for fill, label, font in [
-    (REQ_FILL, "Required column", HEAD), (OPT_FILL, "Optional column", HEAD),
-    (INPUT_FILL, "Type your data here", BODY), (DUP_FILL, "Problem: missing required value or duplicate id", BODY),
+    (REQ_FILL, "หัวคอลัมน์ที่ต้องกรอก", HEAD), (OPT_FILL, "หัวคอลัมน์ที่ไม่กรอกก็ได้", HEAD),
+    (INPUT_FILL, "ช่องสำหรับพิมพ์", BODY), (AUTO_FILL, "ขึ้นเอง ไม่ต้องพิมพ์", AUTO_FONT),
+    (DUP_FILL, "มีปัญหา: ลืมกรอก หรือเลข id ซ้ำ", BODY),
 ]:
     c = ws.cell(row=r, column=1, value=label)
     c.fill, c.font = fill, font
     r += 1
-c = ws.cell(row=r, column=1, value="Example row (delete before import)")
-c.font = EX_FONT
-ws.column_dimensions["A"].width = 120
+ws.cell(row=r, column=1, value="แถวตัวอย่าง (ลบก่อนส่งได้)").font = EX_FONT
+ws.column_dimensions["A"].width = 110
 
 # ── Words ────────────────────────────────────────────────────────────────────
 words_cols = [
-    ("id", True, 14, "Stable unique key. Lowercase a-z, 0-9, hyphens. Never change after import."),
-    ("thai", True, 14, "The word in Thai script, e.g. ตู้เย็น"),
-    ("roman", True, 14, "Romanized pronunciation with tone marks, syllables joined by hyphens, e.g. dtûu-yen"),
-    ("tone", True, 10, "Tone of the FIRST syllable: mid | low | falling | high | rising. This is what the tone quiz asks."),
-    ("definition", True, 14, "The single short primary meaning, lowercase, e.g. fridge. Always accepted as a correct quiz answer."),
-    ("en", False, 22, "Display gloss, may list senses, e.g. fridge, refrigerator. Defaults to definition if empty."),
-    ("accepted", False, 22, "Other English answers the quiz accepts, | separated, e.g. refrigerator | the fridge"),
-    ("eng_alt", False, 20, "Other English renderings shown on the word page, | separated."),
-    ("explanation", False, 50, "Prose note on usage / nuance, shown after answering. Plain text."),
-    ("clusters", True, 16, "Topic groups, | separated cluster ids from the Clusters sheet, e.g. general | travel"),
-    ("type_tags", False, 20, "Part of speech / register, | separated, values from the Lists sheet, e.g. Noun | Common Use"),
-    ("final_consonant", False, 12, "The word's ตัวสะกด as one Thai letter, e.g. น. Leave empty for an open syllable."),
-    ("components", False, 24, "Ids of the shorter words this word is built from, in order, | separated, e.g. for tuyen: tu | yen. Each id must exist in Words (in this file or already imported). The reverse, longer words built from this one, is worked out automatically."),
+    ("id", "req", 8, "เลขประจำคำ ใส่เรียงเอง 1, 2, 3, … ห้ามซ้ำ ใส่แล้วห้ามเปลี่ยน"),
+    ("thai", "req", 14, "คำภาษาไทย เช่น ตู้เย็น"),
+    ("meaning_1", "req", 16, "ความหมายหลัก (ภาษาอังกฤษ) โชว์ในแอป และนับเป็นคำตอบที่ถูก เช่น fridge"),
+    ("meaning_2", "opt", 16, "ความหมายอื่น (ถ้ามี) นับเป็นคำตอบที่ถูกด้วย ช่องละ 1 ความหมาย"),
+    ("meaning_3", "opt", 16, "ความหมายอื่น (ถ้ามี) นับเป็นคำตอบที่ถูกด้วย ช่องละ 1 ความหมาย"),
+    ("clusters", "req", 16, "หมวด ใช้รหัสจากแท็บ Clusters เช่น food   หลายหมวดคั่นด้วย | เช่น general | travel"),
+    ("explanation", "opt", 50, "คำอธิบายการใช้คำ โชว์หลังผู้เรียนตอบ"),
+    ("type_tags", "opt", 20, "ชนิดคำ ค่าจากแท็บ Lists คั่นด้วย | เช่น Noun | Common Use"),
+    ("eng_alt", "opt", 20, "คำแปลอังกฤษแบบอื่นที่โชว์ในหน้าคำศัพท์ (ไม่นับเป็นคำตอบ) คั่นด้วย |"),
+    ("final_consonant", "opt", 12, "ตัวสะกด 1 ตัว เช่น น   คำที่ไม่มีตัวสะกดเว้นว่าง"),
+    ("components", "opt", 18, "ถ้าคำนี้ประกอบจากคำสั้น ๆ ใส่เลข id ของคำเหล่านั้นตามลำดับ คั่นด้วย | "
+                              "เช่น ตู้เย็น = ตู้ | เย็น → 901 | 902   คำเหล่านั้นต้องมีในแท็บ Words ด้วย"),
 ]
 words_ex = [
-    ["tuyen", "ตู้เย็น", "dtûu-yen", "falling", "fridge", "fridge, refrigerator", "refrigerator | the fridge",
-     "refrigerator | icebox",
-     "Built from ตู้ (cabinet) + เย็น (cold) — literally a “cold cabinet”, the everyday word for the kitchen appliance.",
-     "general", "Noun | Common Use", "น", "tu | yen"],
-    ["yen", "เย็น", "yen", "mid", "cold", "cool / cold", "cool", "chilly | cool",
-     "Describes a low temperature — of weather, an object, or a drink.",
-     "general | travel", "Adjective | Common Use", "น", ""],
-    ["kin", "กิน", "kin", "mid", "eat", "Eat", "to eat", "",
-     "The casual verb for eating or drinking. In polite settings use ทาน or the formal รับประทาน.",
-     "food", "Verb | Common Use", "น", ""],
-    ["tu", "ตู้", "dtûu", "falling", "cabinet", "cabinet / cupboard", "cupboard", "cupboard | locker",
-     "A boxy piece of furniture with doors or drawers for storing things.",
-     "general", "Noun", "", ""],
+    [901, "ตู้", "cabinet", "cupboard", "", "general", "A boxy piece of furniture with doors for storing things.",
+     "Noun", "cupboard | locker", "", ""],
+    [902, "เย็น", "cold", "cool", "", "general | travel", "Describes a low temperature — of weather, an object, or a drink.",
+     "Adjective | Common Use", "chilly", "น", ""],
+    [903, "ตู้เย็น", "fridge", "refrigerator", "the fridge", "general",
+     "Built from ตู้ (cabinet) + เย็น (cold) — literally a “cold cabinet”.", "Noun | Common Use", "icebox", "น",
+     "901 | 902"],
+    [904, "กิน", "eat", "to eat", "", "food", "The casual verb for eating. In polite settings use ทาน.",
+     "Verb | Common Use", "", "น", ""],
+    [905, "ไม่", "no", "not", "", "general", "Put before a verb or adjective to make it negative.", "Common Use",
+     "", "", ""],
+    [906, "ไม้", "wood", "", "", "general", "Spelled like ไม่ in English letters but a different word and tone.",
+     "Noun", "timber", "", ""],
 ]
 ws = wb.create_sheet("Words")
 build_sheet(ws, words_cols, words_ex)
-add_list_validation(ws, "D", "=Lists!$A$2:$A$6", "One of: mid, low, falling, high, rising")
-ws.conditional_formatting.add(f"A2:A{MAX_ROW}",
-                              FormulaRule(formula=['AND(A2<>"",COUNTIF($A$2:$A$5000,A2)>1)'], fill=DUP_FILL))
+highlight_duplicates(ws)
 highlight_missing(ws, words_cols)
 
 # ── Examples ─────────────────────────────────────────────────────────────────
 ex_cols = [
-    ("word_id", True, 14, "Must match an id in the Words sheet."),
-    ("thai", True, 44, "Example sentence in Thai."),
-    ("en", True, 44, "English translation of the sentence."),
+    ("word_id", "req", 10, "เลข id ของคำในแท็บ Words"),
+    ("word_thai", "auto", 14, "คำไทยของเลขที่ใส่ ใช้เช็กว่าใส่เลขถูกคำ (ระบบไม่ได้บันทึกช่องนี้)"),
+    ("thai", "req", 44, "ประโยคตัวอย่างภาษาไทย"),
+    ("en", "req", 44, "คำแปลภาษาอังกฤษของประโยค"),
 ]
 ws = wb.create_sheet("Examples")
 build_sheet(ws, ex_cols, [
-    ["tuyen", "ฉันหาไอศกรีมในตู้เย็นไม่เจอ", "I couldn't find the ice cream in the fridge"],
-    ["tuyen", "ช่วยปิดตู้เย็นด้วย", "Please close the fridge"],
-    ["kin", "กินข้าวหรือยัง", "Have you eaten yet?"],
-])
-add_list_validation(ws, "A", f"=Words!$A$2:$A${MAX_ROW}", "Must be an id from the Words sheet")
+    [903, None, "ฉันหาไอศกรีมในตู้เย็นไม่เจอ", "I couldn't find the ice cream in the fridge"],
+    [903, None, "ช่วยปิดตู้เย็นด้วย", "Please close the fridge"],
+    [904, None, "กินข้าวหรือยัง", "Have you eaten yet?"],
+    [906, None, "โต๊ะตัวนี้ทำจากไม้", "This table is made of wood"],
+], auto_col=2)
+add_list_validation(ws, "A", f"=Words!$A$2:$A${MAX_ROW}", "เลือกเลข id จากแท็บ Words", strict=False)
 highlight_missing(ws, ex_cols)
 
 # ── ThaiAlternatives ─────────────────────────────────────────────────────────
 alt_cols = [
-    ("word_id", True, 14, "Must match an id in the Words sheet."),
-    ("thai", True, 18, "The alternative Thai word, e.g. ตู้แช่"),
-    ("en", False, 24, "Optional English gloss explaining the difference, e.g. chiller, dog (formal)"),
+    ("word_id", "req", 10, "เลข id ของคำในแท็บ Words"),
+    ("word_thai", "auto", 14, "คำไทยของเลขที่ใส่ ใช้เช็กว่าใส่เลขถูกคำ (ระบบไม่ได้บันทึกช่องนี้)"),
+    ("thai", "req", 18, "คำไทยที่ใช้แทนกันได้ เช่น ตู้แช่"),
+    ("en", "opt", 24, "อธิบายความต่างเป็นภาษาอังกฤษ เช่น chiller, eat (formal)"),
 ]
 ws = wb.create_sheet("ThaiAlternatives")
 build_sheet(ws, alt_cols, [
-    ["tuyen", "ตู้แช่", "chiller"],
-    ["kin", "ทาน", ""],
-    ["kin", "รับประทาน", "eat (formal)"],
-])
-add_list_validation(ws, "A", f"=Words!$A$2:$A${MAX_ROW}", "Must be an id from the Words sheet")
+    [903, None, "ตู้แช่", "chiller"],
+    [904, None, "ทาน", ""],
+    [904, None, "รับประทาน", "eat (formal)"],
+], auto_col=2)
+add_list_validation(ws, "A", f"=Words!$A$2:$A${MAX_ROW}", "เลือกเลข id จากแท็บ Words", strict=False)
 highlight_missing(ws, alt_cols)
-
-# ── Syllables ────────────────────────────────────────────────────────────────
-syl_cols = [
-    ("word_id", True, 14, "Must match an id in the Words sheet."),
-    ("position", True, 10, "1 for the first syllable, 2 for the second, and so on."),
-    ("syllable_thai", True, 14, "The syllable in Thai script, e.g. ตู้"),
-    ("roman", True, 12, "The syllable romanized with its tone mark, e.g. dtûu"),
-    ("tone", True, 10, "Tone of this syllable: mid | low | falling | high | rising"),
-]
-ws = wb.create_sheet("Syllables")
-build_sheet(ws, syl_cols, [
-    ["tuyen", 1, "ตู้", "dtûu", "falling"],
-    ["tuyen", 2, "เย็น", "yen", "mid"],
-    ["kin", 1, "กิน", "kin", "mid"],
-])
-add_list_validation(ws, "A", f"=Words!$A$2:$A${MAX_ROW}", "Must be an id from the Words sheet")
-add_list_validation(ws, "E", "=Lists!$A$2:$A$6", "One of: mid, low, falling, high, rising")
-pos_dv = DataValidation(type="whole", operator="between", formula1="1", formula2="20",
-                        showErrorMessage=True, error="A whole number from 1 to 20")
-ws.add_data_validation(pos_dv)
-pos_dv.add(f"B2:B{MAX_ROW}")
-highlight_missing(ws, syl_cols)
 
 # ── Clusters ─────────────────────────────────────────────────────────────────
 cl_cols = [
-    ("id", True, 14, "Stable unique key, lowercase a-z, 0-9, hyphens."),
-    ("name", True, 18, "Display name, e.g. Travel"),
-    ("icon", False, 10, "One emoji shown on the cluster orb."),
+    ("id", "req", 14, "รหัสหมวด ภาษาอังกฤษตัวเล็ก ตัวเลข หรือ - เท่านั้น เช่น food"),
+    ("name", "req", 18, "ชื่อหมวดที่โชว์ในแอป เช่น Travel"),
+    ("icon", "opt", 10, "อีโมจิ 1 ตัว"),
 ]
 ws = wb.create_sheet("Clusters")
 build_sheet(ws, cl_cols, [])
-for r, (cid, name, icon) in enumerate(CLUSTERS, start=2):
-    for c, v in enumerate((cid, name, icon), start=1):
-        cell = ws.cell(row=r, column=c, value=v)
-        cell.font = BODY
-ws.conditional_formatting.add(f"A2:A{MAX_ROW}",
-                              FormulaRule(formula=['AND(A2<>"",COUNTIF($A$2:$A$5000,A2)>1)'], fill=DUP_FILL))
+for r, row in enumerate(CLUSTERS, start=2):
+    for c, v in enumerate(row, start=1):
+        ws.cell(row=r, column=c, value=v).font = BODY
+highlight_duplicates(ws)
 highlight_missing(ws, cl_cols)
-ws.cell(row=1, column=5, value="These 6 clusters exist in the app today. Add rows for new ones.").font = Font(name=FONT, italic=True, color="616161")
+ws.cell(row=1, column=5, value="6 หมวดนี้มีในแอปแล้ว เพิ่มหมวดใหม่ได้ที่แถวถัดไป").font = Font(name=FONT, italic=True, color="616161")
 
 # ── Lists ────────────────────────────────────────────────────────────────────
 ws = wb.create_sheet("Lists")
-for c, (name, values) in enumerate([("tone", TONES), ("type_tags", TYPE_TAGS)], start=1):
-    h = ws.cell(row=1, column=c, value=name)
-    h.font, h.fill = HEAD, OPT_FILL
-    ws.column_dimensions[h.column_letter].width = 16
-    for r, v in enumerate(values, start=2):
-        ws.cell(row=r, column=c, value=v).font = BODY
-ws.cell(row=1, column=4, value="Allowed values. Ask the developer before adding a new one — the app styles each tag.").font = Font(name=FONT, italic=True, color="616161")
+h = ws.cell(row=1, column=1, value="type_tags")
+h.font, h.fill = HEAD, OPT_FILL
+ws.column_dimensions["A"].width = 16
+for r, v in enumerate(TYPE_TAGS, start=2):
+    ws.cell(row=r, column=1, value=v).font = BODY
+ws.cell(row=1, column=3, value="ค่าที่ใช้ได้ในช่อง type_tags   อยากเพิ่มค่าใหม่ บอกทีมก่อน เพราะแอปต้องตั้งสีให้แต่ละค่า").font = Font(name=FONT, italic=True, color="616161")
 
 wb.save(OUT)
 print("saved", OUT)

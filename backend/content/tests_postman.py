@@ -96,6 +96,12 @@ class PostmanCollectionTests(TestCase):
                 if item["name"] in last or item["name"] == "Signup":
                     continue
                 resp = self._send(item)
+                # These need a real Google token / emailed link, so their samples are refused.
+                refused = {"Google Login": (401, 503), "Reset Password": (400,)}.get(item["name"])
+                if refused:
+                    self.assertIn(resp.status_code, refused, item["name"])
+                    ran += 1
+                    continue
                 self.assertLess(resp.status_code, 400, f"{folder['name']} → {item['name']}: {resp.content[:300]}")
                 ran += 1
 

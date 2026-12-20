@@ -25,8 +25,8 @@ MANAGE_PATH_VARS = {"word_id": "testWordId", "cluster_id": "testClusterId"}
 
 # Example values for query parameters (anything not listed is sent empty and disabled).
 QUERY_EXAMPLES = {
-    "q": "work", "cluster": "{{clusterId}}", "tone": "mid", "page": "1", "pageSize": "50",
-    "limit": "5", "shuffle": "true", "status": "draft", "text": "job", "includeDecoys": "false",
+    "q": "work", "cluster": "{{clusterId}}", "page": "1", "pageSize": "50",
+    "limit": "5", "shuffle": "true", "status": "draft", "text": "job",
 }
 
 # Request bodies worth hand-writing; everything else is generated from the schema.
@@ -34,11 +34,15 @@ BODIES = {
     ("POST", "/api/auth/signup"): {"name": "Test learner", "email": "{{email}}", "password": "{{password}}"},
     ("POST", "/api/auth/login"): {"email": "{{email}}", "password": "{{password}}"},
     ("POST", "/api/auth/refresh"): {"refresh": "{{refreshToken}}"},
+    ("POST", "/api/auth/google"): {"credential": "<ID token from Google's button>"},
+    ("POST", "/api/auth/password/forgot"): {"email": "{{email}}"},
+    ("POST", "/api/auth/password/reset"): {"uid": "<uid from the email link>", "token": "<token from the email link>",
+                                           "password": "{{password}}"},
     ("POST", "/api/auth/logout"): {"refresh": "{{refreshToken}}"},
     ("DELETE", "/api/auth/me"): {"password": "{{password}}", "confirm": "DELETE"},
     ("POST", "/api/lessons/complete"): {"words": ["{{wordId}}"]},
     ("POST", "/api/answers"): {"submissionId": "{{$guid}}", "word": "{{wordId}}", "kind": "meaning",
-                               "meaning": "work", "tone": "mid"},
+                               "meaning": "work"},
     ("POST", "/api/alt-reviews/{prompt_id}/check"): {"text": "เต่า"},
     ("POST", "/api/alt-reviews/{prompt_id}/complete"): {"submissionId": "{{$guid}}",
                                                         "words": ["tao", "khiao", "maak"]},
@@ -51,10 +55,8 @@ BODIES = {
                                                    "icon": "🧪", "sortOrder": 99},
 }
 _TEST_WORD = {
-    "id": "{{testWordId}}", "thai": "ทดสอบ", "roman": "thot-sop", "tone": "low",
-    "definition": "test", "en": "test", "accepted": ["test", "exam"], "clusters": ["{{testClusterId}}"],
-    "typeTags": [], "examples": [{"thai": "สอบทดสอบ", "en": "take a test"}],
-    "syllables": [{"thai": "ทด", "roman": "thot", "tone": "high"}, {"thai": "สอบ", "roman": "sop", "tone": "low"}],
+    "id": "{{testWordId}}", "thai": "ทดสอบ", "definition": "test", "accepted": ["exam", "trial"],
+    "clusters": ["{{testClusterId}}"], "typeTags": [], "examples": [{"thai": "สอบทดสอบ", "en": "take a test"}],
     "status": "draft",
 }
 BODIES[("POST", "/api/manage/words")] = _TEST_WORD
@@ -65,12 +67,11 @@ MANAGE_ORDER = ["GET /api/manage/type-tags", "GET /api/manage/clusters", "POST /
                 "PUT /api/manage/clusters/{cluster_id}", "GET /api/manage/words", "POST /api/manage/words",
                 "GET /api/manage/words/{word_id}", "PUT /api/manage/words/{word_id}",
                 "POST /api/manage/words/{word_id}/audio", "DELETE /api/manage/words/{word_id}/audio",
-                "POST /api/manage/syllable-audio", "GET /api/manage/syllable-audio/plan", "POST /api/manage/import",
+                "POST /api/manage/import",
                 "DELETE /api/manage/words/{word_id}", "DELETE /api/manage/clusters/{cluster_id}"]
 
 # Form fields for multipart uploads; "file" fields are left for you to pick.
 FORMS = {
-    ("POST", "/api/manage/syllable-audio"): {"base": "ngan", "tone": "mid"},
     ("POST", "/api/manage/import"): {"dryRun": "true"},
 }
 

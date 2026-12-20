@@ -8,7 +8,7 @@ from ninja.pagination import PaginationBase, paginate
 from accounts.auth import jwt_auth
 
 from . import serializers as s
-from .models import Cluster, Dictionary, Tone
+from .models import Cluster, Dictionary
 
 router = Router(tags=["words"], auth=jwt_auth)
 
@@ -16,7 +16,6 @@ router = Router(tags=["words"], auth=jwt_auth)
 class WordFilters(Schema):
     q: Optional[str] = None
     cluster: Optional[str] = None
-    tone: Optional[Tone] = None
 
 
 class Paged(PaginationBase):
@@ -35,16 +34,14 @@ class Paged(PaginationBase):
 @router.get("/words", response=list[s.WordSummaryOut])
 @paginate(Paged)
 def list_words(request, filters: Query[WordFilters]):
-    """The Dictionary / Word Index: search (Thai, romanization, meaning), filter by cluster or tone, paged."""
-    qs = s.summary_queryset().order_by("slug")
+    """The Dictionary / Word Index: search (Thai or meaning, or an exact word id), filter by cluster, paged."""
+    qs = s.summary_queryset().order_by("id")
     if filters.q:
         term = filters.q.strip()
-        qs = qs.filter(Q(thai__icontains=term) | Q(roman__icontains=term) | Q(definition__icontains=term)
-                       | Q(gloss__icontains=term) | Q(slug__icontains=term))
+        qs = qs.filter(Q(thai__icontains=term) | Q(definition__icontains=term) | Q(gloss__icontains=term)
+                       | Q(slug=term.lower()))
     if filters.cluster:
         qs = qs.filter(clusters__slug=filters.cluster)
-    if filters.tone:
-        qs = qs.filter(tone=filters.tone)
     return _SummaryList(qs.distinct(), request.auth)
 
 

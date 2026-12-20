@@ -52,11 +52,36 @@ Admin: `https://<API_DOMAIN>/admin/` · API docs: `https://<API_DOMAIN>/api/docs
 
 ## Updating
 
+The live server (Hostinger VPS) has no GitHub access; its `/opt/moomamaew` is a
+git checkout on branch `production` that accepts pushes over SSH. From a
+developer machine, with the commit to release checked out:
+
 ```bash
-cd /opt/moomamaew && git pull && cd deploy && docker compose up -d --build
+git push root@<VPS_IP>:/opt/moomamaew HEAD:production
+ssh root@<VPS_IP> 'cd /opt/moomamaew/deploy && docker compose up -d --build'
 ```
 
 Migrations run automatically when the `api` container starts.
+
+## Turning on password reset and Google sign-in
+
+Both are built and stay hidden until their values are set. Edit
+`/opt/moomamaew/deploy/.env` on the VPS, then run `docker compose up -d` there
+(no rebuild, and the web app needs no change).
+
+- **Password reset:** `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
+  `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, `FRONTEND_URL`. The sending
+  address must belong to that mailbox. Add the provider's SPF and DKIM records
+  to DNS, or the emails land in spam.
+- **Google:** Google Cloud Console → APIs & Services → Credentials → Create
+  OAuth client ID → Web application. Authorized JavaScript origins: the web
+  app's addresses (e.g. `https://moomamaew.io`, `https://www.moomamaew.io`).
+  No redirect URI. Copy the client ID to `GOOGLE_CLIENT_ID`. On the OAuth
+  consent screen press *Publish app*, or only listed test users can sign in.
+
+Changing provider or Google account later is the same edit. Note: if the
+client ID moves to a different Google Cloud project, people stay linked, since
+Google's user id is the same across projects.
 
 ## Backups
 
@@ -66,7 +91,8 @@ keeping `KEEP_DAYS` days. Schedule it nightly:
 ```bash
 sudo crontab -e
 # add:
-15 3 * * * /opt/moomamaew/deploy/backup.sh >> /var/log/moomamaew-backup.log 2>&1
+# 20:15 UTC = 03:15 in Bangkok (the server clock is UTC)
+15 20 * * * /opt/moomamaew/deploy/backup.sh >> /var/log/moomamaew-backup.log 2>&1
 ```
 
 A backup that only lives on the same VPS dies with the VPS: set

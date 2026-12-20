@@ -35,7 +35,8 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      # Django only answers to DJANGO_ALLOWED_HOSTS, so ask under the first of those names.
+      test: ["CMD", "python", "-c", "import os, urllib.request as u; u.urlopen(u.Request('http://localhost:8000/api/health', headers={'Host': os.environ['DJANGO_ALLOWED_HOSTS'].split(',')[0].strip()}), timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -51,6 +52,7 @@ services:
       API_DOMAIN: ${API_DOMAIN}
     volumes:
       - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/reload-loop.sh:/docker-entrypoint.d/99-reload-loop.sh:ro
       - static:/srv/static:ro
       - media:/srv/media:ro
       - certbot-www:/var/www/certbot:ro
@@ -58,6 +60,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
+        restart: true  # nginx looks the API's address up once, at start; follow it when it's replaced
 
   # Renews the Let's Encrypt certificate twice a day (does nothing until it's due).
   certbot:

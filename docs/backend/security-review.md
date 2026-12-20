@@ -62,8 +62,8 @@ cut off. Three items are left for launch and are listed at the end.
 
 ## Open: before launch
 
-1. **Email backend** (`mail.E001`): this is still the console backend. It must be set once the client picks a provider; it is needed for forgot/reset password.
-2. **Nginx config has not been run.** Docker is not used on the development machine. On the VPS, run `docker compose exec nginx nginx -t` after the first start.
+1. **Email and Google values**: password reset and Google sign-in are built (2026-12-20) and stay off until `EMAIL_*` and `GOOGLE_CLIENT_ID` are set on the server; see `deploy/DEPLOY.md`. Neither has been tried against the real provider yet.
+2. ~~HTTPS certificate~~ Done 2026-12-20: Let's Encrypt certificate for `api.moomamaew.io`, renewed by the `certbot` container; Nginx reloads every 6 hours to pick up the new one.
 3. **Decide whether to expose `/api/docs` and `/admin/` publicly.** Both are open now. For the admin, the options are an IP allow-list in Nginx or a less obvious path.
 
 ## Accepted risks

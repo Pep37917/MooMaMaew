@@ -19,10 +19,7 @@ from config.errors import ApiError
 
 from .api import MappedPage, Paged
 from .importer import read_xlsx, run_import
-from .models import (
-    Cluster, Example, Syllable, SyllableAudio, ThaiAlternative, Tone, TypeTag, Word, WordComponent,
-    base_roman,
-)
+from .models import Cluster, Example, ThaiAlternative, TypeTag, Word, WordComponent
 from .validators import validate_audio
 
 
@@ -111,21 +108,14 @@ class PairIn(Schema):
     en: str = ""
 
 
-class SyllableIn(Schema):
-    thai: str = Field(min_length=1, max_length=20)
-    roman: str = Field(min_length=1, max_length=30)
-    tone: Tone
-
-
 class WordIn(Schema):
     """Same fields as a word in the app (and as the Excel template)."""
-    id: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=80)
+    id: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=80,
+                    description="Usually a running number: 1, 2, 3…")
     thai: str = Field(min_length=1, max_length=100)
-    roman: str = Field(min_length=1, max_length=120)
-    tone: Tone
-    definition: str = Field(min_length=1, max_length=120)
+    definition: str = Field(min_length=1, max_length=120, description="Main meaning (template column meaning_1).")
     en: str = Field("", max_length=200)
-    accepted: list[str] = []
+    accepted: list[str] = Field([], description="Other accepted meanings (template meaning_2, meaning_3).")
     engAlt: list[str] = []
     explanation: str = ""
     clusters: list[str] = Field(min_length=1)
@@ -134,7 +124,6 @@ class WordIn(Schema):
     components: list[str] = []
     examples: list[PairIn] = []
     thaiAlt: list[PairIn] = []
-    syllables: list[SyllableIn] = []
     status: Literal["draft", "published"] = "draft"
 
 
@@ -146,7 +135,6 @@ class WordAdminOut(WordIn):
 class WordRowOut(Schema):
     id: str
     thai: str
-    roman: str
     definition: str
     status: str
     hasAudio: bool
@@ -164,14 +152,13 @@ def _clean_list(values):
 
 def _word_out(w):
     return {
-        "id": w.slug, "thai": w.thai, "roman": w.roman, "tone": w.tone, "definition": w.definition,
+        "id": w.slug, "thai": w.thai, "definition": w.definition,
         "en": w.gloss, "accepted": w.accepted, "engAlt": w.eng_alt, "explanation": w.explanation,
         "clusters": [c.slug for c in w.clusters.all()], "typeTags": [t.name for t in w.type_tags.all()],
         "finalConsonant": w.final_consonant,
         "components": [l.component.slug for l in w.component_links.select_related("component")],
         "examples": [{"thai": e.thai, "en": e.en} for e in w.examples.all()],
         "thaiAlt": [{"thai": a.thai, "en": a.en} for a in w.thai_alternatives.all()],
-        "syllables": [{"thai": s.thai, "roman": s.roman, "tone": s.tone} for s in w.syllables.all()],
         "status": w.status, "audioUrl": w.audio_url, "updatedAt": w.updated_at.isoformat(),
     }
 
@@ -194,7 +181,7 @@ def _save_word(word, p):
         if c not in components:
             _fail("components", f"Unknown word id '{c}'.")
 
-    word.slug, word.thai, word.roman, word.tone = p.id, p.thai.strip(), p.roman.strip(), p.tone
+    word.slug, word.thai = p.id, p.thai.strip()
     word.definition, word.gloss = p.definition.strip(), p.en.strip()
     word.accepted, word.eng_alt = _clean_list(p.accepted), _clean_list(p.engAlt)
     word.explanation, word.final_consonant, word.status = p.explanation, p.finalConsonant.strip(), p.status
@@ -216,15 +203,12 @@ def _save_word(word, p):
         word.thai_alternatives.all().delete()
         ThaiAlternative.objects.bulk_create([ThaiAlternative(word=word, thai=a.thai, en=a.en, position=i)
                                              for i, a in enumerate(p.thaiAlt, 1)])
-        word.syllables.all().delete()
-        Syllable.objects.bulk_create([Syllable(word=word, thai=s.thai, roman=s.roman, tone=s.tone, position=i)
-                                      for i, s in enumerate(p.syllables, 1)])
     return word
 
 
 def _word(word_id):
     return get_object_or_404(Word.objects.prefetch_related("clusters", "type_tags", "examples",
-                                                           "thai_alternatives", "syllables"), slug=word_id)
+                                                           "thai_alternatives"), slug=word_id)
 
 
 class WordAdminFilters(Schema):
@@ -236,16 +220,16 @@ class WordAdminFilters(Schema):
 @router.get("/words", response=list[WordRowOut])
 @paginate(Paged)
 def list_words(request, filters: Query[WordAdminFilters]):
-    """All words including drafts. ?q= searches id, Thai, romanization and meaning."""
-    qs = Word.objects.order_by("slug")
+    """All words including drafts, in import order. ?q= searches Thai and meaning, or an exact id."""
+    qs = Word.objects.order_by("id")
     if filters.q:
         t = filters.q.strip()
-        qs = qs.filter(Q(slug__icontains=t) | Q(thai__icontains=t) | Q(roman__icontains=t) | Q(definition__icontains=t))
+        qs = qs.filter(Q(slug=t.lower()) | Q(thai__icontains=t) | Q(definition__icontains=t))
     if filters.status:
         qs = qs.filter(status=filters.status)
     if filters.cluster:
         qs = qs.filter(clusters__slug=filters.cluster).distinct()
-    return MappedPage(qs, lambda w: {"id": w.slug, "thai": w.thai, "roman": w.roman, "definition": w.definition,
+    return MappedPage(qs, lambda w: {"id": w.slug, "thai": w.thai, "definition": w.definition,
                                      "status": w.status, "hasAudio": bool(w.audio),
                                      "updatedAt": w.updated_at.isoformat()})
 
@@ -264,7 +248,7 @@ def create_word(request, payload: WordIn):
 
 @router.put("/words/{word_id}", response=WordAdminOut)
 def update_word(request, word_id: str, payload: WordIn):
-    """Replaces the whole word, including its examples, alternatives, syllables and components."""
+    """Replaces the whole word, including its examples, alternatives and components."""
     word = _word(word_id)
     if payload.id != word.slug:
         _fail("id", "A word's id can't be changed — learner progress is stored against it.")
@@ -317,67 +301,6 @@ def delete_word_audio(request, word_id: str):
     if word.audio:
         word.audio.delete(save=True)
     return 204, None
-
-
-class SyllableAudioOut(Schema):
-    base: str
-    tone: str
-    audioUrl: Optional[str] = None
-
-
-@router.post("/syllable-audio", response=SyllableAudioOut)
-def upload_syllable_audio(request, base: Form[str], tone: Form[Tone], file: File[UploadedFile]):
-    """
-    Recording of one syllable in one tone — what the tone quiz plays. `base` is
-    the romanization without tone marks (dtuu); marks are stripped if sent.
-    Uploading again replaces the old recording.
-    """
-    _check_audio(file)
-    base = base_roman(base)
-    if not base:
-        _fail("base", "Required.")
-    rec, _ = SyllableAudio.objects.get_or_create(base=base, tone=tone)
-    old = rec.file.name if rec.file else None
-    rec.file.save(file.name, file, save=True)
-    if old and old != rec.file.name:
-        rec.file.storage.delete(old)
-    return {"base": rec.base, "tone": rec.tone, "audioUrl": rec.url}
-
-
-class NeededOut(Schema):
-    base: str
-    tone: str
-    example: str = Field(description="One syllable in the word bank spelled this way.")
-    recorded: bool
-
-
-class AudioPlanOut(Schema):
-    distinctSyllables: int
-    needed: int
-    recorded: int
-    missing: int
-    items: list[NeededOut]
-
-
-@router.get("/syllable-audio/plan", response=AudioPlanOut)
-def audio_plan(request, includeDecoys: bool = Query(False, description="Also count every other tone of each syllable (tone-quiz decoys).")):
-    """
-    How many recordings the word bank needs, counted in distinct syllable + tone
-    pairs (architecture doc 3.1) — the number to book studio time against.
-    """
-    seen = {}
-    for s in Syllable.objects.filter(word__status=Word.Status.PUBLISHED).order_by("id"):
-        seen.setdefault((s.base, s.tone), s.thai)
-    pairs = dict(seen)
-    if includeDecoys:
-        for base, _ in list(seen):
-            for t in Tone.values:
-                pairs.setdefault((base, t), "")
-    have = {(a.base, a.tone) for a in SyllableAudio.objects.all() if a.url}
-    items = [{"base": b, "tone": t, "example": ex, "recorded": (b, t) in have} for (b, t), ex in sorted(pairs.items())]
-    recorded = sum(i["recorded"] for i in items)
-    return {"distinctSyllables": len({b for b, _ in seen}), "needed": len(items), "recorded": recorded,
-            "missing": len(items) - recorded, "items": items}
 
 
 # ── Excel import ─────────────────────────────────────────────────────────────

@@ -47,6 +47,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     name = models.CharField(max_length=150, blank=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.LEARNER)
 
+    # Set once the person has proven they own the address (Google sign-in or a reset link).
+    email_verified = models.BooleanField(default=False, editable=False)
+    # Google's permanent id for the linked account; the email there can change, this can't.
+    google_sub = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
+
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False, editable=False)
     date_joined = models.DateTimeField(default=timezone.now)

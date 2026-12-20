@@ -1,6 +1,17 @@
-from django.test import TestCase
+import re
+import time
+from unittest import mock
 
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+from django.core import mail
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.utils.http import urlsafe_base64_encode
+
+from . import google, password_reset
 from .models import EDITORS_GROUP, User
+from .tokens import issue_pair
 
 
 class RoleTests(TestCase):
@@ -72,6 +83,15 @@ class SecurityTests(TestCase):
         codes = [self._login("wrong", HTTP_X_FORWARDED_FOR=f"1.2.3.{n}").status_code for n in range(12)]
         self.assertIn(429, codes)
 
+    def test_using_up_sign_ins_leaves_refresh_and_reset_working(self):
+        refresh = self._tokens()["refresh"]
+        for _ in range(12):
+            last = self._login("wrong")
+        self.assertEqual(last.status_code, 429)
+        self.assertEqual(self._refresh(refresh).status_code, 200)
+        r = self.client.post("/api/auth/password/forgot", {"email": "nobody@example.com"}, content_type="application/json")
+        self.assertNotEqual(r.status_code, 429)
+
     def _tokens(self):
         r = self._login("correct-horse-battery")
         self.assertEqual(r.status_code, 200)
@@ -121,3 +141,145 @@ class SecurityTests(TestCase):
         self.assertEqual(codes[:5], [403] * 5)
         self.assertEqual(codes[-1], 429)
         self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+
+@override_settings(PASSWORD_RESET_ENABLED=True, FRONTEND_URL="https://app.test")
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user("learner@example.com", "correct-horse-battery")
+        # Send in the same thread so the test can read the outbox.
+        p = mock.patch.object(password_reset, "in_background", lambda fn, *a: fn(*a))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def post(self, path, data, **kw):
+        return self.client.post(f"/api/auth{path}", data, content_type="application/json", **kw)
+
+    def link(self):
+        self.assertEqual(self.post("/password/forgot", {"email": "Learner@example.com"}).status_code, 204)
+        m = re.search(r"https://app\.test/reset-password#uid=(\S+)&token=(\S+)", mail.outbox[-1].body)
+        return {"uid": m[1], "token": m[2]}
+
+    def test_full_flow_signs_in_and_ends_old_sessions(self):
+        old = self.post("/login", {"email": "learner@example.com", "password": "correct-horse-battery"}).json()
+        link = self.link()
+        self.assertEqual(mail.outbox[-1].to, ["learner@example.com"])
+        r = self.post("/password/reset", {**link, "password": "a-brand-new-password"})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.post("/refresh", {"refresh": old["refresh"]}).status_code, 401)
+        self.assertEqual(self.post("/refresh", {"refresh": r.json()["refresh"]}).status_code, 200)
+        self.assertEqual(self.post("/login", {"email": "learner@example.com",
+                                              "password": "a-brand-new-password"}).status_code, 200)
+        again = self.post("/password/reset", {**link, "password": "yet-another-password"})
+        self.assertEqual((again.status_code, again.json()["error"]["code"]), (400, "reset_link_invalid"))
+
+    def test_unknown_or_disabled_email_looks_the_same_and_sends_nothing(self):
+        User.objects.create_user("off@example.com", "x-Strong-pass-1", is_active=False)
+        for email in ("nobody@example.com", "off@example.com"):
+            self.assertEqual(self.post("/password/forgot", {"email": email}).status_code, 204)
+        self.assertEqual(mail.outbox, [])
+
+    def test_link_expires_after_an_hour(self):
+        link = self.link()
+        with override_settings(PASSWORD_RESET_TIMEOUT=-1):
+            self.assertEqual(self.post("/password/reset", {**link, "password": "a-brand-new-password"}).status_code, 400)
+
+    def test_bad_links_and_weak_passwords(self):
+        link = self.link()
+        other = User.objects.create_user("other@example.com", "x-Strong-pass-1")
+        for bad in ({"uid": "zzz"}, {"uid": ""}, {"token": "nope"},
+                    {"uid": urlsafe_base64_encode(str(other.pk).encode())}):
+            r = self.post("/password/reset", {**link, **bad, "password": "a-brand-new-password"})
+            self.assertEqual(r.status_code, 400, bad)
+        self.assertEqual(self.post("/password/reset", {**link, "password": "12345678"}).status_code, 422)
+        self.assertEqual(self.post("/password/reset", {**link, "password": "a-brand-new-password"}).status_code, 200)
+
+    def test_at_most_three_emails_an_hour_per_address(self):
+        for n in range(5):
+            self.post("/password/forgot", {"email": "learner@example.com"}, REMOTE_ADDR=f"10.0.1.{n}")
+        self.assertEqual(len(mail.outbox), 3)
+
+    def test_smtp_failure_is_not_shown(self):
+        with mock.patch("django.core.mail.EmailMessage.send", side_effect=OSError), self.assertLogs("accounts", "ERROR"):
+            self.assertEqual(self.post("/password/forgot", {"email": "learner@example.com"}).status_code, 204)
+
+    def test_off_until_email_is_configured(self):
+        with override_settings(PASSWORD_RESET_ENABLED=False):
+            self.assertEqual(self.post("/password/forgot", {"email": "learner@example.com"}).status_code, 503)
+            self.assertFalse(self.client.get("/api/auth/config").json()["passwordReset"])
+
+
+@override_settings(GOOGLE_CLIENT_ID="our-app.apps.googleusercontent.com")
+class GoogleLoginTests(TestCase):
+    """Tokens signed by our own key standing in for Google's."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        cls.other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    def setUp(self):
+        cache.clear()
+        p = mock.patch.object(google, "signing_key", lambda credential: self.key.public_key())
+        p.start()
+        self.addCleanup(p.stop)
+
+    def login(self, key=None, **claims):
+        now = int(time.time())
+        payload = {"iss": "https://accounts.google.com", "aud": "our-app.apps.googleusercontent.com", "sub": "g-1",
+                   "email": "Pat@gmail.com", "email_verified": True, "name": "Pat", "iat": now, "exp": now + 600, **claims}
+        token = jwt.encode(payload, key or self.key, algorithm="RS256")
+        return self.client.post("/api/auth/google", {"credential": token}, content_type="application/json")
+
+    def test_first_login_creates_then_reuses_the_account(self):
+        r = self.login()
+        self.assertEqual((r.status_code, r.json()["created"], r.json()["user"]["email"]), (200, True, "pat@gmail.com"))
+        self.assertFalse(User.objects.get().has_usable_password())
+        r = self.login(email="new-address@gmail.com")  # same Google account, address changed
+        self.assertEqual((r.status_code, r.json()["created"]), (200, False))
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_rejects_tokens_not_meant_for_us(self):
+        for bad in ({"aud": "another-app"}, {"iss": "https://evil.example"}, {"exp": int(time.time()) - 60},
+                    {"email_verified": False}, {"key": self.other_key}):
+            self.assertEqual(self.login(**bad).status_code, 401, bad)
+        unsigned = jwt.encode({"sub": "g-1"}, "x" * 32, algorithm="HS256")
+        r = self.client.post("/api/auth/google", {"credential": unsigned}, content_type="application/json")
+        self.assertEqual(r.status_code, 401)
+        self.assertFalse(User.objects.exists())
+
+    def test_linking_shuts_out_whoever_registered_the_address_first(self):
+        squatter = User.objects.create_user("pat@gmail.com", "squatter-password")
+        session = issue_pair(squatter)
+        self.assertEqual(self.login().status_code, 200)
+        squatter.refresh_from_db()
+        self.assertEqual((squatter.google_sub, squatter.has_usable_password()), ("g-1", False))
+        r = self.client.post("/api/auth/refresh", {"refresh": session["refresh"]}, content_type="application/json")
+        self.assertEqual(r.status_code, 401)
+
+    def test_linking_keeps_the_password_of_a_proven_owner(self):
+        User.objects.create_user("pat@gmail.com", "correct-horse-battery", email_verified=True)
+        self.assertEqual(self.login().status_code, 200)
+        self.assertTrue(User.objects.get().check_password("correct-horse-battery"))
+
+    def test_never_links_staff_or_addresses_google_does_not_host(self):
+        User.objects.create_user("pat@gmail.com", "x-Strong-pass-1", role=User.Role.EDITOR)
+        User.objects.create_user("pat@corp.example", "x-Strong-pass-1")
+        for claims in ({}, {"email": "pat@corp.example", "sub": "g-2"}):
+            r = self.login(**claims)
+            self.assertEqual((r.status_code, r.json()["error"]["code"]), (409, "use_password"))
+        self.assertEqual(self.login(email="pat@corp.example", sub="g-2", hd="corp.example").status_code, 200)
+
+    def test_disabled_account_stays_out(self):
+        self.login()
+        User.objects.update(is_active=False)
+        self.assertEqual(self.login().status_code, 401)
+
+    def test_off_until_configured(self):
+        self.assertEqual(self.client.get("/api/auth/config").json()["googleClientId"],
+                         "our-app.apps.googleusercontent.com")
+        with override_settings(GOOGLE_CLIENT_ID=""):
+            self.assertEqual(self.login().status_code, 503)
+            self.assertIsNone(self.client.get("/api/auth/config").json()["googleClientId"])

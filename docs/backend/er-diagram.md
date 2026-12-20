@@ -11,6 +11,8 @@ erDiagram
         string email UK
         string name
         string role
+        bool email_verified
+        string google_sub UK
         bool is_active
         bool is_staff
         datetime date_joined
@@ -47,8 +49,6 @@ erDiagram
         id id PK
         string slug UK
         string thai
-        string roman
-        string tone
         string definition
         string gloss
         json accepted
@@ -79,21 +79,6 @@ erDiagram
         string thai
         string en
         int position
-    }
-    Syllable {
-        id id PK
-        fk word_id FK
-        int position
-        string thai
-        string roman
-        string tone
-    }
-    SyllableAudio {
-        id id PK
-        string base
-        string tone
-        file file
-        string audio_url
     }
     Dictionary {
         id id PK
@@ -137,9 +122,7 @@ erDiagram
         id id PK
         fk user_id FK
         fk word_id FK
-        float interval_days
-        float ease
-        int reps
+        int stage
         int lapses
         datetime due_at
         datetime last_reviewed_at
@@ -155,9 +138,7 @@ erDiagram
         fk word_id FK
         string kind
         string meaning
-        string tone
         bool meaning_correct
-        bool tone_correct
         bool correct
         bool scheduled
         uuid client_submission_id UK
@@ -207,7 +188,6 @@ erDiagram
     User ||--o{ WordProgress : "user"
     Word ||--o{ Example : "word"
     Word ||--o{ ReviewAnswer : "word"
-    Word ||--o{ Syllable : "word"
     Word ||--o{ ThaiAlternative : "word"
     Word ||--o{ UserSynonym : "word"
     Word ||--o{ WordComponent : "component"

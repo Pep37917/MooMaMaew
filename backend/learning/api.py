@@ -13,7 +13,7 @@ from pydantic import Field
 from accounts.auth import jwt_auth
 from config.errors import ApiError
 from content import serializers as s
-from content.models import AltPrompt, Cluster, Dictionary, Tone, Word
+from content.models import AltPrompt, Cluster, Dictionary, Word
 
 from . import grading
 from .models import (
@@ -119,15 +119,13 @@ class AnswerIn(Schema):
     word: str
     kind: Literal["lesson", "meaning"]
     meaning: str = Field(max_length=200)
-    tone: Tone
 
 
 class AnswerOut(Schema):
     meaningCorrect: bool
-    toneCorrect: bool
     correct: bool
-    acceptedAnswers: list[str]
-    correctTone: str
+    typo: bool = Field(description="Accepted, but only as a near miss (small spelling mistake).")
+    acceptedAnswers: list[str] = Field(description="Word meanings, then the learner's own synonyms.")
     scheduled: bool = Field(description="True when this answer moved the review schedule (first answer while due).")
     pct: int
     nextDueAt: Optional[datetime] = None
@@ -144,16 +142,17 @@ def submit_answer(request, payload: AnswerIn):
     """
     user = request.auth
     word = get_object_or_404(Word, slug=payload.word, status=Word.Status.PUBLISHED)
-    result = grading.grade(payload.kind, payload.meaning, payload.tone, word)
+    synonyms = UserSynonym.objects.filter(user=user, word=word).values_list("text", flat=True)
+    result = grading.grade(payload.kind, payload.meaning, word, synonyms)
     now = timezone.now()
     try:
         with transaction.atomic():
             progress = WordProgress.objects.select_for_update().filter(user=user, word=word).first()
-            scheduled = payload.kind == "meaning" and progress is not None and progress.due_at <= now
+            scheduled = (payload.kind == "meaning" and progress is not None and progress.due_at is not None
+                         and progress.due_at <= now)
             ReviewAnswer.objects.create(
-                user=user, word=word, kind=payload.kind, meaning=payload.meaning, tone=payload.tone,
-                meaning_correct=result["meaningCorrect"], tone_correct=result["toneCorrect"],
-                correct=result["correct"], scheduled=scheduled, client_submission_id=payload.submissionId,
+                user=user, word=word, kind=payload.kind, meaning=payload.meaning,
+                meaning_correct=result["meaningCorrect"], correct=result["correct"], scheduled=scheduled, client_submission_id=payload.submissionId,
                 created_at=now,
             )
             if scheduled:

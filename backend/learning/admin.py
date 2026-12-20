@@ -6,7 +6,7 @@ from .models import AltReviewSubmission, ReviewAnswer, UserDictionary, UserSynon
 
 @admin.register(WordProgress)
 class WordProgressAdmin(admin.ModelAdmin):
-    list_display = ("user", "word", "pct", "interval_days", "ease", "reps", "lapses", "due_at")
+    list_display = ("user", "word", "stage", "pct", "lapses", "due_at")
     list_select_related = ("user", "word")
     search_fields = ("user__email", "word__slug", "word__thai")
     raw_id_fields = ("user", "word")
@@ -14,7 +14,7 @@ class WordProgressAdmin(admin.ModelAdmin):
 
 @admin.register(ReviewAnswer)
 class ReviewAnswerAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "user", "word", "kind", "meaning", "tone", "correct", "scheduled")
+    list_display = ("created_at", "user", "word", "kind", "meaning", "correct", "scheduled")
     list_filter = ("kind", "correct", "scheduled")
     list_select_related = ("user", "word")
     search_fields = ("user__email", "word__slug")
